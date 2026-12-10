@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "CatalogBatchConfig": {
+      "title": "CatalogBatchConfig",
+      "description": "Editable academic batch configuration for Engineering Sciences and Humanities -> First Year, branch enablement, slot-to-semester mapping, rush capacity, and wallet limits.",
+      "type": "object",
+      "properties": {
+        "configId": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "departmentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "programLevel": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "slotSemesterMapping": { "type": "object" },
+        "branches": { "type": "array" },
+        "capacity": { "type": "object" },
+        "scopeLimits": { "type": "object" },
+        "walletPolicy": { "type": "object" },
+        "catalogVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configId", "academicYear", "departmentId", "departmentName", "programLevel", "slotSemesterMapping", "branches", "capacity", "walletPolicy", "catalogVersion", "updatedAt"]
+    },
+    "CatalogSubject": {
+      "title": "CatalogSubject",
+      "description": "Editable subject offered in Physics and/or Chemistry slots for First Year.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "shortLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "branchIds": { "type": "array" },
+        "slots": { "type": "array" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "code", "fullName", "shortLabel", "academicYear", "departmentId", "branchIds", "slots", "active", "sortOrder", "updatedAt"]
+    },
+    "CatalogService": {
+      "title": "CatalogService",
+      "description": "Editable student service offer with variants, page pricing, paper specification, and availability.",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["journal", "tutorial", "drawing", "printing", "support"] },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "branchIds": { "type": "array" },
+        "applicableSubjectIds": { "type": "array" },
+        "pricingMode": { "type": "string", "enum": ["fixed", "from"] },
+        "baseCoins": { "type": "number" },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "includes": { "type": "array" },
+        "variants": { "type": "array" },
+        "paperSpec": { "type": "object" },
+        "available": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "catalogVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "title", "category", "academicYear", "departmentId", "branchIds", "applicableSubjectIds", "pricingMode", "baseCoins", "summary", "includes", "variants", "paperSpec", "available", "sortOrder", "catalogVersion", "updatedAt"]
+    },
+    "OfficialQuote": {
+      "title": "OfficialQuote",
+      "description": "Server-issued quote locked to live catalog pricing, rush capacity, and paper option.",
+      "type": "object",
+      "properties": {
+        "quoteId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalCoins": { "type": "number" },
+        "status": { "type": "string", "enum": ["issued", "consumed", "expired"] }
+      },
+      "required": ["quoteId", "uid", "totalCoins", "status"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Server-only closed-loop Smash Coins wallet (1 INR = 1 whole Smash Coin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balanceCoins": { "type": "number" },
+        "sandboxBalanceCoins": { "type": "number" },
+        "lifetimeTopupCoins": { "type": "number" },
+        "lifetimeSpentCoins": { "type": "number" },
+        "lifetimeRefundedCoins": { "type": "number" }
+      },
+      "required": ["uid", "balanceCoins"]
+    },
+    "TopupIntent": {
+      "title": "TopupIntent",
+      "description": "Server-managed Cashfree top-up intent separating sandbox and production records.",
+      "type": "object",
+      "properties": {
+        "topupOrderId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerOrderId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amountPaise": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "expectedCoins": { "type": "number" },
+        "environment": { "type": "string", "enum": ["sandbox", "production"] },
+        "status": { "type": "string", "enum": ["created", "payment_opened", "pending_verification", "credited", "failed", "cancelled"] }
+      },
+      "required": ["topupOrderId", "providerOrderId", "uid", "amountPaise", "currency", "expectedCoins", "environment", "status"]
+    },
+    "TopupSettlement": {
+      "title": "TopupSettlement",
+      "description": "Server-only uniqueness guard keyed by environment + providerPaymentId to enforce single credit.",
+      "type": "object",
+      "properties": {
+        "providerPaymentId": { "type": "string" },
+        "topupOrderId": { "type": "string" },
+        "uid": { "type": "string" }
+      },
+      "required": ["providerPaymentId", "topupOrderId", "uid"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Server-created Smash Coins service order with immutable price/service snapshot and 8-state lifecycle.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "totalCoins": { "type": "number" },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "awaiting_paper", "in_progress", "ready", "collected", "rejected", "cancelled"] },
+        "refunded": { "type": "boolean" }
+      },
+      "required": ["orderId", "userId", "totalCoins", "status", "refunded"]
+    },
+    "CoinTransaction": {
+      "title": "CoinTransaction",
+      "description": "Server-only append-only Smash Coins ledger entry.",
+      "type": "object",
+      "properties": {
+        "txId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["topup_credit", "purchase_debit", "order_refund", "emulator_fixture"] },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" }
+      },
+      "required": ["txId", "userId", "orderId", "type", "amount", "balanceAfter"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Approved student summary document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "smashCoins": { "type": "number" },
+        "accessStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] }
+      },
+      "required": ["uid", "email", "displayName", "smashCoins", "accessStatus"]
+    },
+    "PrivateProfile": {
+      "title": "PrivateProfile",
+      "description": "Owner-only private profile document with social links and theme.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "theme": { "type": "string", "enum": ["light", "dark", "midnight", "system"] }
+      },
+      "required": ["uid", "displayName", "theme"]
+    },
+    "StudentApproval": {
+      "title": "StudentApproval",
+      "description": "Authoritative student approval & real-time suspension state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 254 },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] }
+      },
+      "required": ["uid", "email", "role", "status"]
+    },
+    "EnrollmentAllowlist": {
+      "title": "EnrollmentAllowlist",
+      "description": "Exact-email personal @gmail.com allowlist managed by admins.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 11, "maxLength": 254 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["email", "active"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Verified personal @gmail.com student enrollment request.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "semester": { "type": "string", "enum": ["Sem 1", "Sem 2"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] }
+      },
+      "required": ["requestId", "userId", "semester", "status"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 }
+      },
+      "required": ["uid", "email"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable admin audit log recording actor, timestamp, affected collection/record, summary, and reason.",
+      "type": "object",
+      "properties": {
+        "auditId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["auditId", "actorUid", "actorEmail", "action", "targetCollection", "targetId", "reason", "summary", "createdAtMs", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/catalogConfig/{configId}": { "schema": { "$ref": "#/entities/CatalogBatchConfig" }, "description": "Editable academic batch, branch, slot-to-semester, standard/rush capacity, scope limits, and wallet limits." },
+    "/catalogSubjects/{subjectId}": { "schema": { "$ref": "#/entities/CatalogSubject" }, "description": "Editable First Year subjects for Physics and Chemistry slots." },
+    "/catalogServices/{serviceId}": { "schema": { "$ref": "#/entities/CatalogService" }, "description": "Editable service offers, variants, page pricing, and paper options." },
+    "/quotes/{quoteId}": { "schema": { "$ref": "#/entities/OfficialQuote" }, "description": "Server-only official quotes readable by owning student or admin." },
+    "/wallets/{userId}": { "schema": { "$ref": "#/entities/Wallet" }, "description": "Server-only Smash Coins wallet readable by owning approved student or admin." },
+    "/topupIntents/{topupOrderId}": { "schema": { "$ref": "#/entities/TopupIntent" }, "description": "Server-only Cashfree top-up intents separated by sandbox and production." },
+    "/topupSettlements/{settlementId}": { "schema": { "$ref": "#/entities/TopupSettlement" }, "description": "Server-only provider payment uniqueness locks for reconciliation." },
+    "/orderIdempotency/{keyId}": { "schema": "OrderIdempotency", "description": "Server-only checkout idempotency locks." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Server-only orders with immutable price/service snapshots and 8-state lifecycle." },
+    "/coinTransactions/{txId}": { "schema": { "$ref": "#/entities/CoinTransaction" }, "description": "Server-only append-only Smash Coins ledger." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Student account summary (smashCoins server-only)." },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/PrivateProfile" }, "description": "Owner-private profile, social URLs, and theme." },
+    "/studentApprovals/{userId}": { "schema": { "$ref": "#/entities/StudentApproval" }, "description": "Authoritative student approval and real-time suspension record." },
+    "/enrollmentAllowlist/{emailId}": { "schema": { "$ref": "#/entities/EnrollmentAllowlist" }, "description": "Exact-email personal Gmail allowlist." },
+    "/accessRequests/{requestId}": { "schema": { "$ref": "#/entities/AccessRequest" }, "description": "Student enrollment access requests." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Trusted admin role markers." },
+    "/adminAuditLogs/{auditId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin audit log (actor, timestamp, target, reason)." }
+  }
+}

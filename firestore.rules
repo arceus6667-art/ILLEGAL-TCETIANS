@@ -1,0 +1,749 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Deny-by-default global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidGmailId(emailId) {
+      return emailId is string && emailId.size() >= 11 && emailId.size() <= 254 && emailId.matches('^[a-z0-9._%+\\-]+@gmail\\.com$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function isVerifiedPersonalGmail() {
+      return isVerified() && request.auth.token.email.lower().matches('^[a-z0-9._%+\\-]+@gmail\\.com$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email.lower() == 'goskillset@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Authoritative approval gate so suspension blocks active sessions immediately
+    function isApprovedStudent() {
+      return isAdmin() || (
+        isVerifiedPersonalGmail() &&
+        exists(/databases/$(database)/documents/studentApprovals/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/studentApprovals/$(request.auth.uid)).data.status == 'approved'
+      );
+    }
+
+    // Strict HTTPS + allowlisted hostname URL guards
+    function isValidLinkedinUrl(url) {
+      return url is string && url.size() <= 200 && (
+        url == '' || url.matches('^https://(www\\.)?linkedin\\.com/[^\\s@]+$')
+      );
+    }
+
+    function isValidInstagramUrl(url) {
+      return url is string && url.size() <= 200 && (
+        url == '' || url.matches('^https://(www\\.)?instagram\\.com/[^\\s@]+$')
+      );
+    }
+
+    function isValidFacebookUrl(url) {
+      return url is string && url.size() <= 200 && (
+        url == '' || url.matches('^https://((www\\.|m\\.)?facebook\\.com|(www\\.)?fb\\.com)/[^\\s@]+$')
+      );
+    }
+
+    function isValidRedditUrl(url) {
+      return url is string && url.size() <= 200 && (
+        url == '' || url.matches('^https://(www\\.|old\\.)?reddit\\.com/[^\\s@]+$')
+      );
+    }
+
+    function isValidSocialLinks(links) {
+      return links is map
+        && links.keys().hasAll(['linkedin', 'instagram', 'facebook', 'reddit'])
+        && links.keys().hasOnly(['linkedin', 'instagram', 'facebook', 'reddit'])
+        && isValidLinkedinUrl(links.linkedin)
+        && isValidInstagramUrl(links.instagram)
+        && isValidFacebookUrl(links.facebook)
+        && isValidRedditUrl(links.reddit);
+    }
+
+    // Editable Catalog Blueprints
+    function isValidCatalogConfig(data, configId) {
+      return data.keys().hasAll([
+          'configId',
+          'academicYear',
+          'departmentId',
+          'departmentName',
+          'programLevel',
+          'slotSemesterMapping',
+          'branches',
+          'capacity',
+          'walletPolicy',
+          'catalogVersion',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'configId',
+          'academicYear',
+          'departmentId',
+          'departmentName',
+          'programLevel',
+          'slotSemesterMapping',
+          'branches',
+          'capacity',
+          'scopeLimits',
+          'walletPolicy',
+          'catalogVersion',
+          'updatedAt'
+        ])
+        && data.configId is string && data.configId == configId && configId == 'active'
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20
+        && data.departmentId is string && isValidId(data.departmentId) && data.departmentId.size() <= 32
+        && data.departmentName is string && data.departmentName.size() >= 2 && data.departmentName.size() <= 120
+        && data.programLevel is string && data.programLevel.size() >= 2 && data.programLevel.size() <= 40
+        && data.slotSemesterMapping is map
+        && data.slotSemesterMapping.keys().hasOnly(['physics', 'chemistry'])
+        && data.slotSemesterMapping.physics in ['Sem 1', 'Sem 2']
+        && data.slotSemesterMapping.chemistry in ['Sem 1', 'Sem 2']
+        && data.branches is list && data.branches.size() >= 1 && data.branches.size() <= 20 && data.branches[0] is map
+        && data.capacity is map
+        && data.capacity.standardHours is number && data.capacity.standardHours >= 1 && data.capacity.standardHours <= 168
+        && (!('standardEnabled' in data.capacity) || data.capacity.standardEnabled is bool)
+        && (!('standardSlotsRemaining' in data.capacity) || (data.capacity.standardSlotsRemaining is number && data.capacity.standardSlotsRemaining >= 0 && data.capacity.standardSlotsRemaining <= 500))
+        && (!('maxStandardPerDay' in data.capacity) || (data.capacity.maxStandardPerDay is number && data.capacity.maxStandardPerDay >= 0 && data.capacity.maxStandardPerDay <= 500))
+        && data.capacity.rushMinHours is number && data.capacity.rushMinHours >= 1 && data.capacity.rushMinHours <= 48
+        && data.capacity.rushMaxHours is number && data.capacity.rushMaxHours >= 1 && data.capacity.rushMaxHours <= 48
+        && data.capacity.rushMultiplier is number && data.capacity.rushMultiplier >= 1 && data.capacity.rushMultiplier <= 5
+        && data.capacity.rushEnabled is bool
+        && data.capacity.rushSlotsRemaining is number && data.capacity.rushSlotsRemaining >= 0 && data.capacity.rushSlotsRemaining <= 200
+        && data.capacity.maxRushPerDay is number && data.capacity.maxRushPerDay >= 0 && data.capacity.maxRushPerDay <= 200
+        && (!('scopeLimits' in data) || (
+          data.scopeLimits is map
+          && data.scopeLimits.keys().hasOnly(['maxActiveOrdersPerStudent', 'maxPagesPerOrder', 'pilotInviteOnly'])
+          && data.scopeLimits.maxActiveOrdersPerStudent is number && data.scopeLimits.maxActiveOrdersPerStudent >= 1 && data.scopeLimits.maxActiveOrdersPerStudent <= 50
+          && data.scopeLimits.maxPagesPerOrder is number && data.scopeLimits.maxPagesPerOrder >= 10 && data.scopeLimits.maxPagesPerOrder <= 1000
+          && data.scopeLimits.pilotInviteOnly is bool
+        ))
+        && data.walletPolicy is map
+        && data.walletPolicy.inrPerCoin is number && data.walletPolicy.inrPerCoin == 1
+        && data.walletPolicy.minTopupInr is number && data.walletPolicy.minTopupInr >= 10 && data.walletPolicy.minTopupInr <= 10000
+        && data.walletPolicy.maxTopupInr is number && data.walletPolicy.maxTopupInr >= data.walletPolicy.minTopupInr && data.walletPolicy.maxTopupInr <= 50000
+        && data.walletPolicy.presetsInr is list && data.walletPolicy.presetsInr.size() >= 1 && data.walletPolicy.presetsInr.size() <= 6 && data.walletPolicy.presetsInr[0] is number
+        && data.walletPolicy.livePaymentsEnabled is bool
+        && data.walletPolicy.defaultEnvironment in ['sandbox', 'production']
+        && data.catalogVersion is number && data.catalogVersion >= 1 && data.catalogVersion <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSubject(data, subjectId) {
+      return data.keys().hasAll([
+          'subjectId',
+          'code',
+          'fullName',
+          'shortLabel',
+          'academicYear',
+          'departmentId',
+          'branchIds',
+          'slots',
+          'active',
+          'sortOrder',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId',
+          'code',
+          'fullName',
+          'shortLabel',
+          'academicYear',
+          'departmentId',
+          'branchIds',
+          'slots',
+          'active',
+          'sortOrder',
+          'updatedAt'
+        ])
+        && data.subjectId is string && data.subjectId == subjectId && isValidId(data.subjectId) && data.subjectId.size() <= 40
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 16
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.shortLabel is string && data.shortLabel.size() >= 1 && data.shortLabel.size() <= 40
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20
+        && data.departmentId is string && data.departmentId.size() >= 1 && data.departmentId.size() <= 32
+        && data.branchIds is list && data.branchIds.size() >= 1 && data.branchIds.size() <= 20 && data.branchIds[0] is string
+        && data.slots is list && data.slots.size() >= 1 && data.slots.size() <= 2 && data.slots.hasOnly(['physics', 'chemistry'])
+        && data.active is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogService(data, serviceId) {
+      return data.keys().hasAll([
+          'serviceId',
+          'title',
+          'category',
+          'academicYear',
+          'departmentId',
+          'branchIds',
+          'applicableSubjectIds',
+          'pricingMode',
+          'baseCoins',
+          'summary',
+          'includes',
+          'variants',
+          'paperSpec',
+          'available',
+          'sortOrder',
+          'catalogVersion',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'serviceId',
+          'title',
+          'category',
+          'academicYear',
+          'departmentId',
+          'branchIds',
+          'applicableSubjectIds',
+          'pricingMode',
+          'baseCoins',
+          'summary',
+          'includes',
+          'includedTopics',
+          'reviewScope',
+          'variants',
+          'pagePricing',
+          'paperSpec',
+          'available',
+          'sortOrder',
+          'catalogVersion',
+          'updatedAt'
+        ])
+        && data.serviceId is string && data.serviceId == serviceId && isValidId(data.serviceId) && data.serviceId.size() <= 64
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.category in ['journal', 'tutorial', 'drawing', 'printing', 'support']
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20
+        && data.departmentId is string && data.departmentId.size() >= 1 && data.departmentId.size() <= 32
+        && data.branchIds is list && data.branchIds.size() >= 1 && data.branchIds.size() <= 20 && data.branchIds[0] is string
+        && data.applicableSubjectIds is list && data.applicableSubjectIds.size() >= 1 && data.applicableSubjectIds.size() <= 30 && data.applicableSubjectIds[0] is string
+        && data.pricingMode in ['fixed', 'from']
+        && data.baseCoins is number && data.baseCoins >= 1 && data.baseCoins <= 50000
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.includes is list && data.includes.size() >= 1 && data.includes.size() <= 12 && data.includes[0] is string
+        && (!('includedTopics' in data) || (data.includedTopics is list && data.includedTopics.size() <= 15 && (data.includedTopics.size() == 0 || data.includedTopics[0] is string)))
+        && (!('reviewScope' in data) || (data.reviewScope is string && data.reviewScope.size() <= 500))
+        && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 10 && data.variants[0] is map
+        && (!('pagePricing' in data) || data.pagePricing is map)
+        && data.paperSpec is map
+        && data.paperSpec.supported is bool
+        && data.paperSpec.platformPaperCoins is number && data.paperSpec.platformPaperCoins >= 0 && data.paperSpec.platformPaperCoins <= 1000
+        && data.available is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.catalogVersion is number && data.catalogVersion >= 1 && data.catalogVersion <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    // User, Profile & Access Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'branch',
+          'division',
+          'rollNumber',
+          'phone',
+          'smashCoins',
+          'accessStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'branch',
+          'division',
+          'rollNumber',
+          'phone',
+          'smashCoins',
+          'accessStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.branch is string && data.branch.size() <= 40
+        && data.division is string && data.division.size() <= 16
+        && data.rollNumber is string && data.rollNumber.size() <= 24
+        && data.phone is string && data.phone.size() <= 20
+        && data.smashCoins is number && data.smashCoins >= 0 && data.smashCoins <= 1000000
+        && data.accessStatus in ['pending', 'approved', 'rejected', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'googleEmail',
+          'googleName',
+          'displayName',
+          'branch',
+          'semester',
+          'division',
+          'rollNumber',
+          'phone',
+          'socialLinks',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'googleEmail',
+          'googleName',
+          'displayName',
+          'branch',
+          'semester',
+          'division',
+          'rollNumber',
+          'phone',
+          'socialLinks',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.googleEmail is string && data.googleEmail.size() <= 254
+        && data.googleName is string && data.googleName.size() <= 100
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && data.branch is string && data.branch.size() <= 40
+        && data.semester is string && data.semester.size() <= 16
+        && data.division is string && data.division.size() <= 16
+        && data.rollNumber is string && data.rollNumber.size() <= 24
+        && data.phone is string && data.phone.size() <= 20
+        && isValidSocialLinks(data.socialLinks)
+        && data.theme in ['light', 'dark', 'midnight', 'system']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentApproval(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'role',
+          'status',
+          'approvalSource',
+          'branch',
+          'semester',
+          'division',
+          'reviewNote',
+          'reviewedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'role',
+          'status',
+          'approvalSource',
+          'branch',
+          'semester',
+          'division',
+          'reviewNote',
+          'reviewedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 254
+        && data.role in ['student', 'admin']
+        && data.status in ['pending', 'approved', 'rejected', 'suspended']
+        && data.approvalSource in ['allowlist', 'admin_review', 'bootstrap_admin', 'request']
+        && data.branch is string && data.branch.size() <= 40
+        && data.semester is string && data.semester.size() <= 16
+        && data.division is string && data.division.size() <= 16
+        && data.reviewNote is string && data.reviewNote.size() <= 300
+        && data.reviewedBy is string && data.reviewedBy.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAllowlistEntry(data, emailId) {
+      return data.keys().hasAll(['email', 'note', 'addedBy', 'active', 'createdAt'])
+        && data.keys().hasOnly(['email', 'note', 'addedBy', 'active', 'createdAt'])
+        && data.email is string && data.email == emailId && isValidGmailId(data.email)
+        && data.note is string && data.note.size() <= 160
+        && data.addedBy is string && data.addedBy.size() <= 254
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidAccessRequest(data, requestId) {
+      return data.keys().hasAll([
+          'requestId',
+          'userId',
+          'fullName',
+          'email',
+          'branch',
+          'semester',
+          'division',
+          'admissionRef',
+          'reason',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId',
+          'userId',
+          'fullName',
+          'email',
+          'branch',
+          'semester',
+          'division',
+          'admissionRef',
+          'reason',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 64 && isValidId(data.requestId)
+        && data.userId is string && isValidId(data.userId)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.email is string && data.email.size() <= 254
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 40
+        && data.semester in ['Sem 1', 'Sem 2']
+        && data.division is string && data.division.size() >= 1 && data.division.size() <= 16
+        && data.admissionRef is string && data.admissionRef.size() <= 40
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 400
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.reviewNote is string && data.reviewNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data, auditId) {
+      return data.keys().hasAll([
+          'auditId',
+          'actorUid',
+          'actorEmail',
+          'action',
+          'targetCollection',
+          'targetId',
+          'reason',
+          'summary',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'auditId',
+          'actorUid',
+          'actorEmail',
+          'action',
+          'targetCollection',
+          'targetId',
+          'reason',
+          'summary',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.auditId is string && data.auditId == auditId && isValidId(data.auditId) && data.auditId.size() <= 64
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 64
+        && data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 48
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.reason is string && data.reason.size() <= 300
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.createdAtMs is number && data.createdAtMs >= 1000000000000 && data.createdAtMs <= 9999999999999
+        && data.createdAt is timestamp;
+    }
+
+    // ==================== EDITABLE CATALOG COLLECTIONS ====================
+
+    match /catalogConfig/{configId} {
+      allow get: if isApprovedStudent() && isValidId(configId) && configId == 'active';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidCatalogConfig(incoming(), configId) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /catalogSubjects/{subjectId} {
+      allow get: if isApprovedStudent() && isValidId(subjectId);
+      allow list: if isApprovedStudent() && (existing().active == true || isAdmin());
+      allow create, update: if isAdmin() && isValidId(subjectId) && isValidCatalogSubject(incoming(), subjectId) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(subjectId);
+    }
+
+    match /catalogServices/{serviceId} {
+      allow get: if isApprovedStudent() && isValidId(serviceId);
+      allow list: if isApprovedStudent() && (existing().available == true || isAdmin());
+      allow create, update: if isAdmin() && isValidId(serviceId) && isValidCatalogService(incoming(), serviceId) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // ==================== SERVER-ONLY FINANCIAL & ORDER COLLECTIONS ====================
+
+    // /wallets/{userId} - Server-only Smash Coins balance (zero client writes)
+    match /wallets/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && ((isOwner(userId) && isApprovedStudent()) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // /quotes/{quoteId} - Server-issued official quotes only
+    match /quotes/{quoteId} {
+      allow get: if isApprovedStudent() && isValidId(quoteId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isApprovedStudent() && (existing().uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // /orders/{orderId} - Server-created orders with immutable snapshots and 8-state lifecycle
+    match /orders/{orderId} {
+      allow get: if isApprovedStudent() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isApprovedStudent() && (existing().userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // /coinTransactions/{txId} - Server-only append-only Smash Coins ledger
+    match /coinTransactions/{txId} {
+      allow get: if isApprovedStudent() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isApprovedStudent() && (existing().userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // /topupIntents/{topupOrderId} - Server-managed Cashfree top-up intents
+    match /topupIntents/{topupOrderId} {
+      allow get: if isApprovedStudent() && isValidId(topupOrderId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isApprovedStudent() && (existing().uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // /topupSettlements/{settlementId} - Server-only uniqueness & admin reconciliation records
+    match /topupSettlements/{settlementId} {
+      allow get: if isAdmin() && isValidId(settlementId);
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // /orderIdempotency/{keyId} - Internal server checkout locks
+    match /orderIdempotency/{keyId} {
+      allow read, write: if false;
+    }
+
+    // ==================== IDENTITY, ACCESS & PRIVATE PROFILE ====================
+
+    match /enrollmentAllowlist/{emailId} {
+      allow get: if isVerified() && isValidGmailId(emailId) && (emailId == request.auth.token.email.lower() || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidGmailId(emailId) && isValidAllowlistEntry(incoming(), emailId) && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidGmailId(emailId);
+    }
+
+    match /studentApprovals/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidStudentApproval(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isVerifiedPersonalGmail()
+            && isOwner(userId)
+            && incoming().email == request.auth.token.email.lower()
+            && incoming().role == 'student'
+            && (
+              (incoming().status == 'pending' && incoming().approvalSource == 'request') ||
+              (
+                incoming().status == 'approved'
+                && incoming().approvalSource == 'allowlist'
+                && exists(/databases/$(database)/documents/enrollmentAllowlist/$(request.auth.token.email.lower()))
+                && get(/databases/$(database)/documents/enrollmentAllowlist/$(request.auth.token.email.lower())).data.active == true
+              )
+            )
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidStudentApproval(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvalSource', 'reviewNote', 'reviewedBy', 'updatedAt'])) ||
+          (
+            isVerifiedPersonalGmail()
+            && isOwner(userId)
+            && existing().status == 'rejected'
+            && incoming().status == 'pending'
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'branch', 'semester', 'division', 'reviewNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // /users/{userId} - smashCoins is server-only; never writable by clients
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && ((isOwner(userId) && isApprovedStudent()) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isApprovedStudent()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().smashCoins == 0
+        && incoming().accessStatus == 'approved'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().smashCoins == existing().smashCoins
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accessStatus', 'updatedAt'])) ||
+          (isOwner(userId) && isApprovedStudent() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'branch', 'division', 'rollNumber', 'phone', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isApprovedStudent() && docId == 'profile';
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && isApprovedStudent()
+          && docId == 'profile'
+          && isValidPrivateProfile(incoming(), userId)
+          && incoming().googleEmail == request.auth.token.email.lower()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isApprovedStudent()
+          && docId == 'profile'
+          && isValidPrivateProfile(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().googleEmail == existing().googleEmail
+          && incoming().googleName == existing().googleName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'branch',
+            'semester',
+            'division',
+            'rollNumber',
+            'phone',
+            'socialLinks',
+            'theme',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming(), userId) && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /accessRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedPersonalGmail()
+        && isValidId(requestId)
+        && isValidAccessRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().email == request.auth.token.email.lower()
+        && incoming().status == 'pending'
+        && incoming().reviewNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          !exists(/databases/$(database)/documents/studentApprovals/$(request.auth.uid)) ||
+          get(/databases/$(database)/documents/studentApprovals/$(request.auth.uid)).data.status != 'suspended'
+        );
+
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidAccessRequest(incoming(), requestId)
+        && incoming().requestId == existing().requestId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNote', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // /adminAuditLogs/{auditId} - Immutable admin audit trail (actor, timestamp, target, reason)
+    match /adminAuditLogs/{auditId} {
+      allow get: if isAdmin() && isValidId(auditId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(auditId)
+        && isValidAdminAuditLog(incoming(), auditId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

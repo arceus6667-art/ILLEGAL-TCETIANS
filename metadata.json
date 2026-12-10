@@ -1,0 +1,6 @@
+{
+  "name": "TCET Desk",
+  "description": "Independent student-run services platform for TCET first-year students — journals, printing, lab kits, orders, and Smash Coins.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

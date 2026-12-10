@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #060B1A;
+  --color-navy-900: #081024;
+  --color-navy-850: #0D1833;
+  --color-navy-800: #132245;
+  --color-navy-700: #1D315E;
+}
+
+/* Semantic Theme Surfaces (Light default, Dark, Midnight) */
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+  --app-bg: #F6F8FC;
+  --app-surface: #FFFFFF;
+  --app-surface-subtle: #EEF2FA;
+  --app-border: #DDE4F0;
+  --app-border-strong: #CBD5E7;
+  --app-ink: #0B132B;
+  --app-ink-strong: #081024;
+  --app-ink-muted: #4A5878;
+  --app-ink-soft: #5A6885;
+  --app-accent: #4F46E5;
+  --app-accent-hover: #4338CA;
+  --app-nav-bg: rgba(255, 255, 255, 0.95);
+  --app-chrome-bg: #081024;
+  --app-chrome-border: #132245;
+  --app-input-bg: #FFFFFF;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #0B1325;
+  --app-surface: #121D36;
+  --app-surface-subtle: #182647;
+  --app-border: #23355E;
+  --app-border-strong: #2F4577;
+  --app-ink: #EDF2FF;
+  --app-ink-strong: #FFFFFF;
+  --app-ink-muted: #A9B8D8;
+  --app-ink-soft: #8B9CC2;
+  --app-accent: #6366F1;
+  --app-accent-hover: #818CF8;
+  --app-nav-bg: rgba(18, 29, 54, 0.96);
+  --app-chrome-bg: #081024;
+  --app-chrome-border: #1A2B52;
+  --app-input-bg: #0D172E;
+}
+
+html[data-theme="midnight"] {
+  color-scheme: dark;
+  --app-bg: #040712;
+  --app-surface: #0A1022;
+  --app-surface-subtle: #101935;
+  --app-border: #1C2950;
+  --app-border-strong: #293C70;
+  --app-ink: #F2F5FF;
+  --app-ink-strong: #FFFFFF;
+  --app-ink-muted: #9BAED4;
+  --app-ink-soft: #7E92BC;
+  --app-accent: #6366F1;
+  --app-accent-hover: #818CF8;
+  --app-nav-bg: rgba(10, 16, 34, 0.96);
+  --app-chrome-bg: #040712;
+  --app-chrome-border: #162244;
+  --app-input-bg: #060B19;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--app-bg);
+    color: var(--app-ink);
+    overflow-x: clip;
+    min-height: 100dvh;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  input, textarea, select {
+    scroll-margin-bottom: 120px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.pb-nav-safe {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}

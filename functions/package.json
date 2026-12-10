@@ -1,0 +1,22 @@
+{
+  "name": "tcet-desk-functions",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Trusted Firebase Cloud Functions backend for TCET Desk student enrollment, RBAC, and private profiles.",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "serve": "npm run build && firebase emulators:start --only functions,firestore,auth",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "firebase-functions": "^6.3.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}
