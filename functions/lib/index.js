@@ -1,11 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.grantEmulatorCoinFixture = exports.cashfreeWebhook = exports.recheckTopupStatus = exports.createTopupIntent = exports.transitionOrderStatus = exports.placeServiceOrder = exports.generateOfficialQuote = exports.updateStudentPrivateProfile = exports.adminManageAllowlist = exports.adminReviewStudentAccess = exports.submitEnrollmentRequest = exports.syncStudentAccess = void 0;
+exports.requestCertificationCompletion = exports.submitPartnerJob = exports.assignPartnerJob = exports.getPartnerInvite = exports.enrollPartner = exports.grantEmulatorCoinFixture = exports.cashfreeWebhook = exports.recheckTopupStatus = exports.createTopupIntent = exports.transitionOrderStatus = exports.placeServiceOrder = exports.generateOfficialQuote = exports.updateStudentPrivateProfile = exports.adminManageAllowlist = exports.adminReviewStudentAccess = exports.submitEnrollmentRequest = exports.syncStudentAccess = void 0;
 const app_1 = require("firebase-admin/app");
 const auth_1 = require("firebase-admin/auth");
 const firestore_1 = require("firebase-admin/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const validation_1 = require("./validation");
+const partnerFunctions_1 = require("./partnerFunctions");
 const orderFunctions_1 = require("./orderFunctions");
 const walletFunctions_1 = require("./walletFunctions");
 const audit_1 = require("./audit");
@@ -16,6 +17,7 @@ const db = databaseId && databaseId !== '(default)'
     : (0, firestore_1.getFirestore)(app);
 const adminAuth = (0, auth_1.getAuth)(app);
 const REGION = 'asia-south1';
+const ADMIN_EMAIL = 'admin@skillsetgoedutech.is';
 function requireVerifiedCaller(auth) {
     if (!auth?.uid) {
         throw new https_1.HttpsError('unauthenticated', 'Sign in with Google first.');
@@ -25,17 +27,16 @@ function requireVerifiedCaller(auth) {
     if (!emailVerified || !email) {
         throw new https_1.HttpsError('permission-denied', 'A verified email is required.');
     }
-    return { uid: auth.uid, email, emailVerified };
-}
-async function assertAdminCaller(uid) {
-    const [adminDoc, approvalDoc] = await Promise.all([
-        db.doc(`admins/${uid}`).get(),
-        db.doc(`studentApprovals/${uid}`).get(),
-    ]);
-    const isSuspended = approvalDoc.exists && approvalDoc.data()?.status === 'suspended';
-    if (!adminDoc.exists || isSuspended) {
-        throw new https_1.HttpsError('permission-denied', 'Admin privileges required.');
+    const provider = auth.token.firebase?.sign_in_provider;
+    const isAdmin = email === ADMIN_EMAIL && provider === 'google.com';
+    if (!isAdmin && !(0, validation_1.isVerifiedStudentEmail)(email, emailVerified)) {
+        throw new https_1.HttpsError('permission-denied', 'Use a verified TCET student account.');
     }
+    return { uid: auth.uid, email, emailVerified, isAdmin };
+}
+function assertAdminCaller(caller) {
+    if (!caller.isAdmin)
+        throw new https_1.HttpsError('permission-denied', 'Admin privileges required.');
 }
 async function assertApprovedCaller(uid) {
     const approvalDoc = await db.doc(`studentApprovals/${uid}`).get();
@@ -45,14 +46,13 @@ async function assertApprovedCaller(uid) {
 }
 /**
  * Syncs authoritative student/admin approval status and custom claims on sign-in.
- * Enforces personal @gmail.com eligibility, exact-email allowlist, and suspension persistence.
+ * Enforces personal @tcetmumbai.in eligibility, exact-email allowlist, and suspension persistence.
  */
 exports.syncStudentAccess = (0, https_1.onCall)({ region: REGION }, async (request) => {
     const caller = requireVerifiedCaller(request.auth);
-    const adminSnap = await db.doc(`admins/${caller.uid}`).get();
-    const isAdmin = adminSnap.exists;
-    if (!isAdmin && !(0, validation_1.isEligiblePersonalGmail)(caller.email, caller.emailVerified)) {
-        throw new https_1.HttpsError('permission-denied', 'Only verified personal @gmail.com accounts are eligible.');
+    const isAdmin = caller.isAdmin;
+    if (!isAdmin && !(0, validation_1.isVerifiedStudentEmail)(caller.email, caller.emailVerified)) {
+        throw new https_1.HttpsError('permission-denied', 'Only verified TCET @tcetmumbai.in accounts are eligible.');
     }
     const approvalRef = db.doc(`studentApprovals/${caller.uid}`);
     const existing = await approvalRef.get();
@@ -115,12 +115,12 @@ exports.syncStudentAccess = (0, https_1.onCall)({ region: REGION }, async (reque
     return { approval: null };
 });
 /**
- * Lets a verified @gmail.com applicant submit branch, semester, and division for review.
+ * Lets a verified @tcetmumbai.in applicant submit branch, semester, and division for review.
  */
 exports.submitEnrollmentRequest = (0, https_1.onCall)({ region: REGION }, async (request) => {
     const caller = requireVerifiedCaller(request.auth);
-    if (!(0, validation_1.isEligiblePersonalGmail)(caller.email, caller.emailVerified)) {
-        throw new https_1.HttpsError('permission-denied', 'Only verified personal @gmail.com accounts can request student access.');
+    if (!(0, validation_1.isVerifiedStudentEmail)(caller.email, caller.emailVerified)) {
+        throw new https_1.HttpsError('permission-denied', 'Only verified TCET @tcetmumbai.in accounts can request student access.');
     }
     const approvalRef = db.doc(`studentApprovals/${caller.uid}`);
     const existingApproval = await approvalRef.get();
@@ -208,7 +208,7 @@ exports.submitEnrollmentRequest = (0, https_1.onCall)({ region: REGION }, async 
  */
 exports.adminReviewStudentAccess = (0, https_1.onCall)({ region: REGION }, async (request) => {
     const caller = requireVerifiedCaller(request.auth);
-    await assertAdminCaller(caller.uid);
+    assertAdminCaller(caller);
     const body = (request.data ?? {});
     const targetUid = (0, validation_1.clampText)(body.targetUid, 128);
     const status = (0, validation_1.clampText)(body.status, 20);
@@ -251,7 +251,7 @@ exports.adminReviewStudentAccess = (0, https_1.onCall)({ region: REGION }, async
     });
     batch.set(db.doc(`adminAuditLogs/${auditId}`), auditPayload);
     await batch.commit();
-    const isTargetAdmin = (await db.doc(`admins/${targetUid}`).get()).exists;
+    const isTargetAdmin = (await adminAuth.getUser(targetUid)).email?.toLowerCase() === ADMIN_EMAIL;
     await adminAuth.setCustomUserClaims(targetUid, {
         role: isTargetAdmin ? 'admin' : 'student',
         accessStatus: status,
@@ -266,13 +266,13 @@ exports.adminReviewStudentAccess = (0, https_1.onCall)({ region: REGION }, async
  */
 exports.adminManageAllowlist = (0, https_1.onCall)({ region: REGION }, async (request) => {
     const caller = requireVerifiedCaller(request.auth);
-    await assertAdminCaller(caller.uid);
+    assertAdminCaller(caller);
     const body = (request.data ?? {});
     const action = (0, validation_1.clampText)(body.action, 16);
     const email = (0, validation_1.normalizeEmail)(String(body.email ?? ''));
     const note = (0, validation_1.clampText)(body.note, 160);
-    if (!(0, validation_1.isEligiblePersonalGmail)(email, true)) {
-        throw new https_1.HttpsError('invalid-argument', 'Allowlist entries must be valid @gmail.com addresses.');
+    if (!(0, validation_1.isVerifiedStudentEmail)(email, true)) {
+        throw new https_1.HttpsError('invalid-argument', 'Allowlist entries must be valid @tcetmumbai.in addresses.');
     }
     const ref = db.doc(`enrollmentAllowlist/${email}`);
     if (action === 'remove') {
@@ -355,25 +355,15 @@ exports.updateStudentPrivateProfile = (0, https_1.onCall)({ region: REGION }, as
     await batch.commit();
     return { ok: true };
 });
-async function isAdminUid(uid) {
-    const [adminDoc, approvalDoc] = await Promise.all([
-        db.doc(`admins/${uid}`).get(),
-        db.doc(`studentApprovals/${uid}`).get(),
-    ]);
-    const isSuspended = approvalDoc.exists && approvalDoc.data()?.status === 'suspended';
-    return adminDoc.exists && !isSuspended;
-}
 const orderFns = (0, orderFunctions_1.createOrderFunctions)({
     db,
     requireVerifiedCaller,
     assertApprovedCaller,
-    isAdminUid,
 });
 const walletFns = (0, walletFunctions_1.createWalletFunctions)({
     db,
     requireVerifiedCaller,
     assertApprovedCaller,
-    isAdminUid,
 });
 exports.generateOfficialQuote = orderFns.generateOfficialQuote;
 exports.placeServiceOrder = orderFns.placeServiceOrder;
@@ -382,4 +372,19 @@ exports.createTopupIntent = walletFns.createTopupIntent;
 exports.recheckTopupStatus = walletFns.recheckTopupStatus;
 exports.cashfreeWebhook = walletFns.cashfreeWebhook;
 exports.grantEmulatorCoinFixture = walletFns.grantEmulatorCoinFixture;
+const partnerFns = (0, partnerFunctions_1.createPartnerFunctions)({ db, requireVerifiedCaller, assertApprovedCaller });
+exports.enrollPartner = partnerFns.enrollPartner;
+exports.getPartnerInvite = partnerFns.getPartnerInvite;
+exports.assignPartnerJob = partnerFns.assignPartnerJob;
+exports.submitPartnerJob = partnerFns.submitPartnerJob;
+exports.requestCertificationCompletion = (0, https_1.onCall)({ region: REGION }, async (request) => {
+    const caller = requireVerifiedCaller(request.auth);
+    await assertApprovedCaller(caller.uid);
+    const details = (0, validation_1.clampText)(request.data?.details, 1000);
+    if (details.length < 10)
+        throw new https_1.HttpsError('invalid-argument', 'Describe the request in at least 10 characters.');
+    const ref = db.collection('certificationRequests').doc();
+    await ref.create({ uid: caller.uid, email: caller.email, details, status: 'requested', createdAt: firestore_1.FieldValue.serverTimestamp() });
+    return { requestId: ref.id };
+});
 //# sourceMappingURL=index.js.map

@@ -9,7 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  createUserWithEmailAndPassword,
   getRedirectResult,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
@@ -25,7 +28,7 @@ import {
   subscribeStudentApproval,
   syncStudentApproval,
 } from '../lib/firestoreService';
-import { isEligiblePersonalGmail } from '../lib/validation';
+import { isVerifiedStudentEmail } from '../lib/validation';
 import type {
   PrivateProfileRecord,
   StudentApprovalRecord,
@@ -36,6 +39,7 @@ import { useTheme } from './ThemeContext';
 export type EffectiveAccessState =
   | 'loading'
   | 'unauthenticated'
+  | 'verify_email'
   | 'ineligible'
   | 'needs_request'
   | 'pending'
@@ -58,6 +62,7 @@ interface AuthContextValue {
   setDevFixturesEnabled: (enabled: boolean) => void;
   signInWithGoogle: () => Promise<User | null>;
   signInWithGoogleRedirect: () => Promise<void>;
+  signInWithEmail: (email: string, password: string, register: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   clearAuthError: () => void;
@@ -127,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useState<PrivateProfileRecord | null>(null);
   const [approval, setApproval] = useState<StudentApprovalRecord | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [approvalHydrated, setApprovalHydrated] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -175,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      setEmailVerified(firebaseUser.emailVerified);
       setApprovalHydrated(false);
       try {
         const adminFlag = await checkIsAdminUser(firebaseUser);
@@ -182,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const eligible =
           adminFlag ||
-          isEligiblePersonalGmail(
+          isVerifiedStudentEmail(
             firebaseUser.email,
             firebaseUser.emailVerified,
           );
@@ -234,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!authReady || !user) return;
     const eligible =
-      isAdmin || isEligiblePersonalGmail(user.email, user.emailVerified);
+      isAdmin || isVerifiedStudentEmail(user.email, user.emailVerified);
     if (!eligible) return;
 
     const unsubscribe = subscribeStudentApproval(
@@ -344,6 +351,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [hydrateAccount, signInWithGoogleRedirect]);
 
+  const signInWithEmail = useCallback(async (email: string, password: string, register: boolean) => {
+    const normalized = email.trim().toLowerCase();
+    setAuthError(null);
+    if (!isVerifiedStudentEmail(normalized, true)) {
+      setAuthError('Use your @tcetmumbai.in student email.');
+      return;
+    }
+    setSigningIn(true);
+    try {
+      if (register) {
+        const { user: created } = await createUserWithEmailAndPassword(auth, normalized, password);
+        await sendEmailVerification(created);
+      } else {
+        await signInWithEmailAndPassword(auth, normalized, password);
+      }
+    } catch (error) {
+      const code = typeof error === 'object' && error && 'code' in error ? error.code : '';
+      setAuthError(
+        code === 'auth/email-already-in-use' ? 'This email already has an account. Use Sign in or Continue with Google.' :
+        code === 'auth/weak-password' ? 'Choose a password with at least six characters.' :
+        code === 'auth/operation-not-allowed' ? 'Email and password sign-in is awaiting Firebase setup.' :
+        'Could not complete email sign-in. Check your details and try again.',
+      );
+    } finally {
+      setSigningIn(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     setAuthError(null);
     markRedirectPending(false);
@@ -356,6 +391,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (auth.currentUser) {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
       await hydrateAccount(auth.currentUser);
     }
   }, [hydrateAccount]);
@@ -366,7 +403,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!authReady || (user && !approvalHydrated)) return 'loading';
     if (!user) return 'unauthenticated';
     if (isAdmin) return 'approved';
-    if (!isEligiblePersonalGmail(user.email, user.emailVerified)) {
+    if (!emailVerified && isVerifiedStudentEmail(user.email, true)) return 'verify_email';
+    if (!isVerifiedStudentEmail(user.email, emailVerified)) {
       return 'ineligible';
     }
     if (!approval) return 'needs_request';
@@ -374,7 +412,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (approval.status === 'rejected') return 'rejected';
     if (approval.status === 'pending') return 'pending';
     return 'approved';
-  }, [authReady, user, approvalHydrated, isAdmin, approval]);
+  }, [authReady, user, approvalHydrated, isAdmin, approval, emailVerified]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -392,6 +430,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setDevFixturesEnabled,
       signInWithGoogle,
       signInWithGoogleRedirect,
+      signInWithEmail,
       logout,
       refreshProfile,
       clearAuthError,
@@ -411,6 +450,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setDevFixturesEnabled,
       signInWithGoogle,
       signInWithGoogleRedirect,
+      signInWithEmail,
       logout,
       refreshProfile,
       clearAuthError,

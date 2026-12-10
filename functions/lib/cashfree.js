@@ -74,7 +74,7 @@ async function createCashfreeOrderWithRetry(req) {
             notify_url: req.notifyUrl,
             payment_methods: 'upi,cc,dc,nb',
         },
-        order_note: 'TCET Desk Smash Coins closed-loop top-up (1 INR = 1 Smash Coin)',
+        order_note: 'ILLEGAL TCETIANS Smash Coins closed-loop top-up (1 INR = 1 Smash Coin)',
     };
     let lastError = null;
     for (let attempt = 1; attempt <= 2; attempt++) {

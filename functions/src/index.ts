@@ -4,12 +4,13 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   clampText,
-  isEligiblePersonalGmail,
+  isVerifiedStudentEmail,
   isValidTheme,
   normalizeEmail,
   VALID_SEMESTERS,
   validateServerSocialLinks,
 } from './validation';
+import { createPartnerFunctions } from './partnerFunctions';
 import { createOrderFunctions } from './orderFunctions';
 import { createWalletFunctions } from './walletFunctions';
 import { buildAdminAuditDoc, recordAdminAuditLog } from './audit';
@@ -23,6 +24,7 @@ const db =
 const adminAuth = getAuth(app);
 
 const REGION = 'asia-south1';
+const ADMIN_EMAIL = 'admin@skillsetgoedutech.is';
 
 function requireVerifiedCaller(auth: { uid: string; token: Record<string, unknown> } | undefined) {
   if (!auth?.uid) {
@@ -33,19 +35,16 @@ function requireVerifiedCaller(auth: { uid: string; token: Record<string, unknow
   if (!emailVerified || !email) {
     throw new HttpsError('permission-denied', 'A verified email is required.');
   }
-  return { uid: auth.uid, email, emailVerified };
+  const provider = (auth.token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider;
+  const isAdmin = email === ADMIN_EMAIL && provider === 'google.com';
+  if (!isAdmin && !isVerifiedStudentEmail(email, emailVerified)) {
+    throw new HttpsError('permission-denied', 'Use a verified TCET student account.');
+  }
+  return { uid: auth.uid, email, emailVerified, isAdmin };
 }
 
-async function assertAdminCaller(uid: string): Promise<void> {
-  const [adminDoc, approvalDoc] = await Promise.all([
-    db.doc(`admins/${uid}`).get(),
-    db.doc(`studentApprovals/${uid}`).get(),
-  ]);
-  const isSuspended =
-    approvalDoc.exists && approvalDoc.data()?.status === 'suspended';
-  if (!adminDoc.exists || isSuspended) {
-    throw new HttpsError('permission-denied', 'Admin privileges required.');
-  }
+function assertAdminCaller(caller: ReturnType<typeof requireVerifiedCaller>): void {
+  if (!caller.isAdmin) throw new HttpsError('permission-denied', 'Admin privileges required.');
 }
 
 async function assertApprovedCaller(uid: string): Promise<void> {
@@ -60,20 +59,19 @@ async function assertApprovedCaller(uid: string): Promise<void> {
 
 /**
  * Syncs authoritative student/admin approval status and custom claims on sign-in.
- * Enforces personal @gmail.com eligibility, exact-email allowlist, and suspension persistence.
+ * Enforces personal @tcetmumbai.in eligibility, exact-email allowlist, and suspension persistence.
  */
 export const syncStudentAccess = onCall({ region: REGION }, async (request) => {
   const caller = requireVerifiedCaller(
     request.auth as { uid: string; token: Record<string, unknown> } | undefined,
   );
 
-  const adminSnap = await db.doc(`admins/${caller.uid}`).get();
-  const isAdmin = adminSnap.exists;
+  const isAdmin = caller.isAdmin;
 
-  if (!isAdmin && !isEligiblePersonalGmail(caller.email, caller.emailVerified)) {
+  if (!isAdmin && !isVerifiedStudentEmail(caller.email, caller.emailVerified)) {
     throw new HttpsError(
       'permission-denied',
-      'Only verified personal @gmail.com accounts are eligible.',
+      'Only verified TCET @tcetmumbai.in accounts are eligible.',
     );
   }
 
@@ -143,7 +141,7 @@ export const syncStudentAccess = onCall({ region: REGION }, async (request) => {
 });
 
 /**
- * Lets a verified @gmail.com applicant submit branch, semester, and division for review.
+ * Lets a verified @tcetmumbai.in applicant submit branch, semester, and division for review.
  */
 export const submitEnrollmentRequest = onCall(
   { region: REGION },
@@ -152,10 +150,10 @@ export const submitEnrollmentRequest = onCall(
       request.auth as { uid: string; token: Record<string, unknown> } | undefined,
     );
 
-    if (!isEligiblePersonalGmail(caller.email, caller.emailVerified)) {
+    if (!isVerifiedStudentEmail(caller.email, caller.emailVerified)) {
       throw new HttpsError(
         'permission-denied',
-        'Only verified personal @gmail.com accounts can request student access.',
+        'Only verified TCET @tcetmumbai.in accounts can request student access.',
       );
     }
 
@@ -269,7 +267,7 @@ export const adminReviewStudentAccess = onCall(
     const caller = requireVerifiedCaller(
       request.auth as { uid: string; token: Record<string, unknown> } | undefined,
     );
-    await assertAdminCaller(caller.uid);
+    assertAdminCaller(caller);
 
     const body = (request.data ?? {}) as Record<string, unknown>;
     const targetUid = clampText(body.targetUid, 128);
@@ -324,7 +322,7 @@ export const adminReviewStudentAccess = onCall(
 
     await batch.commit();
 
-    const isTargetAdmin = (await db.doc(`admins/${targetUid}`).get()).exists;
+    const isTargetAdmin = (await adminAuth.getUser(targetUid)).email?.toLowerCase() === ADMIN_EMAIL;
     await adminAuth.setCustomUserClaims(targetUid, {
       role: isTargetAdmin ? 'admin' : 'student',
       accessStatus: status,
@@ -347,17 +345,17 @@ export const adminManageAllowlist = onCall(
     const caller = requireVerifiedCaller(
       request.auth as { uid: string; token: Record<string, unknown> } | undefined,
     );
-    await assertAdminCaller(caller.uid);
+    assertAdminCaller(caller);
 
     const body = (request.data ?? {}) as Record<string, unknown>;
     const action = clampText(body.action, 16);
     const email = normalizeEmail(String(body.email ?? ''));
     const note = clampText(body.note, 160);
 
-    if (!isEligiblePersonalGmail(email, true)) {
+    if (!isVerifiedStudentEmail(email, true)) {
       throw new HttpsError(
         'invalid-argument',
-        'Allowlist entries must be valid @gmail.com addresses.',
+        'Allowlist entries must be valid @tcetmumbai.in addresses.',
       );
     }
 
@@ -475,28 +473,16 @@ export const updateStudentPrivateProfile = onCall(
   },
 );
 
-async function isAdminUid(uid: string): Promise<boolean> {
-  const [adminDoc, approvalDoc] = await Promise.all([
-    db.doc(`admins/${uid}`).get(),
-    db.doc(`studentApprovals/${uid}`).get(),
-  ]);
-  const isSuspended =
-    approvalDoc.exists && approvalDoc.data()?.status === 'suspended';
-  return adminDoc.exists && !isSuspended;
-}
-
 const orderFns = createOrderFunctions({
   db,
   requireVerifiedCaller,
   assertApprovedCaller,
-  isAdminUid,
 });
 
 const walletFns = createWalletFunctions({
   db,
   requireVerifiedCaller,
   assertApprovedCaller,
-  isAdminUid,
 });
 
 export const generateOfficialQuote = orderFns.generateOfficialQuote;
@@ -507,3 +493,19 @@ export const recheckTopupStatus = walletFns.recheckTopupStatus;
 export const cashfreeWebhook = walletFns.cashfreeWebhook;
 export const grantEmulatorCoinFixture = walletFns.grantEmulatorCoinFixture;
 
+
+const partnerFns = createPartnerFunctions({ db, requireVerifiedCaller, assertApprovedCaller });
+export const enrollPartner = partnerFns.enrollPartner;
+export const getPartnerInvite = partnerFns.getPartnerInvite;
+export const assignPartnerJob = partnerFns.assignPartnerJob;
+export const submitPartnerJob = partnerFns.submitPartnerJob;
+
+export const requestCertificationCompletion = onCall({ region: REGION }, async (request) => {
+  const caller = requireVerifiedCaller(request.auth);
+  await assertApprovedCaller(caller.uid);
+  const details = clampText(request.data?.details, 1000);
+  if (details.length < 10) throw new HttpsError('invalid-argument', 'Describe the request in at least 10 characters.');
+  const ref = db.collection('certificationRequests').doc();
+  await ref.create({ uid: caller.uid, email: caller.email, details, status: 'requested', createdAt: FieldValue.serverTimestamp() });
+  return { requestId: ref.id };
+});

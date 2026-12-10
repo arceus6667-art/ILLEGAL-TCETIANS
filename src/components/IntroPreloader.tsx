@@ -98,12 +98,15 @@ export function IntroPreloader({
   const playbackStartedRef = useRef(false);
   const [exiting, setExiting] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const soundTimerRef = useRef<number>(0);
 
   const finish = useCallback(
     (reason: IntroExitReason) => {
       if (completedRef.current) return;
       completedRef.current = true;
       markIntroSeenInSession();
+      videoRef.current?.pause();
       setExiting(true);
       window.setTimeout(() => {
         onComplete(reason);
@@ -127,19 +130,17 @@ export function IntroPreloader({
 
     // 5-second hard cap even if the media file runs longer
     const maxCapTimer = window.setTimeout(() => {
-      finish('max_duration');
+      if (videoRef.current?.muted !== false) finish('max_duration');
     }, SITE_CONFIG.media.introMaxDurationMs);
 
     const videoEl = videoRef.current;
     if (videoEl) {
-      videoEl.muted = true;
+      videoEl.muted = false;
       videoEl.playsInline = true;
-      const playPromise = videoEl.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {
-          finish('error');
-        });
-      }
+      void videoEl.play().then(() => setAudioEnabled(true)).catch(() => {
+        videoEl.muted = true;
+        void videoEl.play().catch(() => finish('error'));
+      });
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -152,9 +153,23 @@ export function IntroPreloader({
     return () => {
       window.clearTimeout(startTimer);
       window.clearTimeout(maxCapTimer);
+      window.clearTimeout(soundTimerRef.current);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [finish, forceReplay]);
+
+  function playWithSound() {
+    const video = videoRef.current;
+    if (!video) return;
+    video.currentTime = 0;
+    video.muted = false;
+    setAudioEnabled(true);
+    soundTimerRef.current = window.setTimeout(() => finish('max_duration'), SITE_CONFIG.media.introMaxDurationMs);
+    void video.play().catch(() => {
+      video.muted = true;
+      setAudioEnabled(false);
+    });
+  }
 
   const handlePlaying = () => {
     playbackStartedRef.current = true;
@@ -211,7 +226,7 @@ export function IntroPreloader({
             src={SITE_CONFIG.media.introVideoSrc}
             poster={SITE_CONFIG.media.introPosterSrc}
             autoPlay
-            muted
+            muted={!audioEnabled}
             playsInline
             preload="auto"
             onPlaying={handlePlaying}
@@ -225,7 +240,12 @@ export function IntroPreloader({
 
       {/* Subtle bottom progress track & thumb-friendly secondary skip hint */}
       <div className="pb-safe px-4 pb-5 pt-3 shrink-0">
-        <div className="max-w-md mx-auto space-y-3">
+        <div className="max-w-md mx-auto space-y-3 text-center">
+          {!audioEnabled && (
+            <button type="button" onClick={playWithSound} className="min-h-11 rounded-lg bg-white px-4 text-sm font-semibold text-slate-900">
+              Play with sound
+            </button>
+          )}
           <div
             className="h-1 w-full bg-white/15 rounded-full overflow-hidden"
             aria-hidden="true"

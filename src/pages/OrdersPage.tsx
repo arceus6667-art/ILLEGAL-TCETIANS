@@ -210,7 +210,7 @@ export function OrdersPage() {
                   {directOrder.status === 'ready' &&
                     'Ready for pickup! Visit Outside Gate 2 · First-Year Corridor Desk with this Order ID and your roll number.'}
                   {directOrder.status === 'collected' &&
-                    'Order collected and completed. Thank you for using TCET Desk!'}
+                    'Order collected and completed. Thank you for using ILLEGAL TCETIANS!'}
                   {(directOrder.status === 'rejected' ||
                     directOrder.status === 'cancelled') &&
                     (directOrder.refunded

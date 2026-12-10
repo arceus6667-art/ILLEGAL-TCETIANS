@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MAX_SOCIAL_URL_LENGTH = exports.VALID_SEMESTERS = exports.VALID_THEMES = exports.ALLOWED_SOCIAL_HOSTNAMES = void 0;
 exports.normalizeEmail = normalizeEmail;
-exports.isEligiblePersonalGmail = isEligiblePersonalGmail;
+exports.isVerifiedStudentEmail = isVerifiedStudentEmail;
 exports.isValidTheme = isValidTheme;
 exports.validateServerSocialUrl = validateServerSocialUrl;
 exports.validateServerSocialLinks = validateServerSocialLinks;
@@ -24,10 +24,10 @@ exports.MAX_SOCIAL_URL_LENGTH = 200;
 function normalizeEmail(email) {
     return (email ?? '').trim().toLowerCase();
 }
-function isEligiblePersonalGmail(email, emailVerified) {
+function isVerifiedStudentEmail(email, emailVerified) {
     if (!emailVerified)
         return false;
-    return /^[a-z0-9._%+-]+@gmail\.com$/.test(normalizeEmail(email));
+    return /^[a-z0-9._%+-]+@tcetmumbai\.in$/.test(normalizeEmail(email));
 }
 function isValidTheme(value) {
     return (typeof value === 'string' &&

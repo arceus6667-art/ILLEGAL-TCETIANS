@@ -12,8 +12,8 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidGmailId(emailId) {
-      return emailId is string && emailId.size() >= 11 && emailId.size() <= 254 && emailId.matches('^[a-z0-9._%+\\-]+@gmail\\.com$');
+    function isValidStudentEmail(emailId) {
+      return emailId is string && emailId.size() >= 11 && emailId.size() <= 254 && emailId.matches('^[a-z0-9._%+\\-]+@tcetmumbai\\.in$');
     }
 
     function incoming() {
@@ -32,8 +32,8 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
     }
 
-    function isVerifiedPersonalGmail() {
-      return isVerified() && request.auth.token.email.lower().matches('^[a-z0-9._%+\\-]+@gmail\\.com$');
+    function isVerifiedStudentEmail() {
+      return isVerified() && request.auth.token.email.lower().matches('^[a-z0-9._%+\\-]+@tcetmumbai\\.in$');
     }
 
     function isOwner(uid) {
@@ -41,16 +41,15 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerified() && (
-        request.auth.token.email.lower() == 'goskillset@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerified()
+        && request.auth.token.email.lower() == 'admin@skillsetgoedutech.is'
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
     // Authoritative approval gate so suspension blocks active sessions immediately
     function isApprovedStudent() {
       return isAdmin() || (
-        isVerifiedPersonalGmail() &&
+        isVerifiedStudentEmail() &&
         exists(/databases/$(database)/documents/studentApprovals/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/studentApprovals/$(request.auth.uid)).data.status == 'approved'
       );
@@ -401,7 +400,7 @@ service cloud.firestore {
     function isValidAllowlistEntry(data, emailId) {
       return data.keys().hasAll(['email', 'note', 'addedBy', 'active', 'createdAt'])
         && data.keys().hasOnly(['email', 'note', 'addedBy', 'active', 'createdAt'])
-        && data.email is string && data.email == emailId && isValidGmailId(data.email)
+        && data.email is string && data.email == emailId && isValidStudentEmail(data.email)
         && data.note is string && data.note.size() <= 160
         && data.addedBy is string && data.addedBy.size() <= 254
         && data.active is bool
@@ -501,6 +500,19 @@ service cloud.firestore {
 
     // ==================== EDITABLE CATALOG COLLECTIONS ====================
 
+    match /certificationRequests/{requestId} {
+      allow read: if isAdmin();
+    }
+
+    match /partners/{uid} {
+      allow get: if isAdmin() || (isApprovedStudent() && isOwner(uid));
+      allow list: if isAdmin();
+    }
+
+    match /partnerJobs/{jobId} {
+      allow read: if isAdmin() || (isApprovedStudent() && resource.data.partnerUid == request.auth.uid);
+    }
+
     match /catalogConfig/{configId} {
       allow get: if isApprovedStudent() && isValidId(configId) && configId == 'active';
       allow list: if isAdmin();
@@ -574,10 +586,10 @@ service cloud.firestore {
     // ==================== IDENTITY, ACCESS & PRIVATE PROFILE ====================
 
     match /enrollmentAllowlist/{emailId} {
-      allow get: if isVerified() && isValidGmailId(emailId) && (emailId == request.auth.token.email.lower() || isAdmin());
+      allow get: if isVerified() && isValidStudentEmail(emailId) && (emailId == request.auth.token.email.lower() || isAdmin());
       allow list: if isAdmin();
-      allow create, update: if isAdmin() && isValidGmailId(emailId) && isValidAllowlistEntry(incoming(), emailId) && incoming().createdAt == request.time;
-      allow delete: if isAdmin() && isValidGmailId(emailId);
+      allow create, update: if isAdmin() && isValidStudentEmail(emailId) && isValidAllowlistEntry(incoming(), emailId) && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidStudentEmail(emailId);
     }
 
     match /studentApprovals/{userId} {
@@ -592,7 +604,7 @@ service cloud.firestore {
         && (
           isAdmin() ||
           (
-            isVerifiedPersonalGmail()
+            isVerifiedStudentEmail()
             && isOwner(userId)
             && incoming().email == request.auth.token.email.lower()
             && incoming().role == 'student'
@@ -618,7 +630,7 @@ service cloud.firestore {
         && (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvalSource', 'reviewNote', 'reviewedBy', 'updatedAt'])) ||
           (
-            isVerifiedPersonalGmail()
+            isVerifiedStudentEmail()
             && isOwner(userId)
             && existing().status == 'rejected'
             && incoming().status == 'pending'
@@ -708,7 +720,7 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedPersonalGmail()
+      allow create: if isVerifiedStudentEmail()
         && isValidId(requestId)
         && isValidAccessRequest(incoming(), requestId)
         && incoming().userId == request.auth.uid

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/__/auth/(.*)", "destination": "https://gen-lang-client-0592234671.firebaseapp.com/__/auth/$1" },
+    { "source": "/__/firebase/init.json", "destination": "https://gen-lang-client-0592234671.firebaseapp.com/__/firebase/init.json" },
+    { "source": "/((?!assets/|media/|brand/|__/).*)", "destination": "/index.html" }
+  ]
+}

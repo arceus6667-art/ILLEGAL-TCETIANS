@@ -13,7 +13,14 @@ import { SmashCoinsPage } from './pages/SmashCoinsPage';
 import { WalletReturnPage } from './pages/WalletReturnPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminPage } from './pages/AdminPage';
+import { PartnerPage } from './pages/PartnerPage';
+import { useAuth } from './context/AuthContext';
 import { HelpPage } from './pages/HelpPage';
+
+function AdminRoute() {
+  const { isAdmin } = useAuth();
+  return <RequireAuth>{isAdmin ? <AdminPage /> : <Navigate to="/services" replace />}</RequireAuth>;
+}
 
 export default function App() {
   return (
@@ -120,14 +127,8 @@ export default function App() {
                   </RequireAuth>
                 }
               />
-              <Route
-                path="/admin"
-                element={
-                  <RequireAuth>
-                    <AdminPage />
-                  </RequireAuth>
-                }
-              />
+              <Route path="/partner" element={<RequireAuth><PartnerPage /></RequireAuth>} />
+              <Route path="/admin" element={<AdminRoute />} />
 
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />

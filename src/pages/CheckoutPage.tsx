@@ -1023,7 +1023,7 @@ export function CheckoutPage() {
                   <button
                     type="button"
                     onClick={handleGoToWalletTopup}
-                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Wallet className="w-4 h-4" aria-hidden="true" />
                     <span>
@@ -1036,7 +1036,7 @@ export function CheckoutPage() {
                 <button
                   type="submit"
                   disabled={submitting || !quoteMatchesSelections}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-sm sm:text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   <span>

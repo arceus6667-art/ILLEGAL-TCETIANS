@@ -169,9 +169,9 @@ export function RequestAccessPage() {
             TCET enrollment access
           </h1>
           <p className="text-sm text-[var(--app-ink-muted)] leading-relaxed">
-            Sign in with your verified personal{' '}
+            Sign in with your verified TCET{' '}
             <span className="font-mono text-xs text-[var(--app-ink-strong)]">
-              @gmail.com
+              @tcetmumbai.in
             </span>{' '}
             account. Allowlisted accounts enter immediately; otherwise submit
             your branch, semester, and division for coordinator review.
@@ -185,7 +185,7 @@ export function RequestAccessPage() {
               Step 1: Verify your personal Gmail
             </h2>
             <p className="text-sm text-[var(--app-ink-muted)] leading-relaxed">
-              Your Gmail verifies account ownership. Enrollment approval is
+              Your TCET email verifies account ownership. Enrollment approval is
               checked separately against our TCET first-year allowlist or admin
               review queue.
             </p>
@@ -222,7 +222,7 @@ export function RequestAccessPage() {
               <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-[var(--app-ink-strong)]">
-                  Personal @gmail.com account required
+                  Verified @tcetmumbai.in account required
                 </h2>
                 <p className="text-sm text-[var(--app-ink-muted)] leading-relaxed">
                   Currently signed in as{' '}

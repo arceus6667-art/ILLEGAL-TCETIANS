@@ -532,7 +532,7 @@ export function SettingsPage() {
 
         {/* Quick Links (Admin & Request Access) */}
         <section className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl divide-y divide-[var(--app-border)]">
-          {(isAdmin || SITE_CONFIG.dev.isDevelopmentBuild) && (
+          {isAdmin && (
             <Link
               to="/admin"
               className="min-h-[56px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--app-surface-subtle)] transition-colors rounded-t-2xl"

@@ -60,7 +60,7 @@ import {
   OperationType,
 } from './firebase';
 import {
-  isEligiblePersonalGmail,
+  isVerifiedStudentEmail,
   isValidThemePreference,
   normalizeEmail,
   validateAllSocialLinks,
@@ -836,15 +836,8 @@ export async function fetchUserCoinTransactions(
 // ==================== PHASE 2 AUTH, APPROVALS & PRIVATE PROFILE ====================
 
 export async function checkIsAdminUser(user: User): Promise<boolean> {
-  if (isBootstrappedAdminEmail(user.email, user.emailVerified)) {
-    return true;
-  }
-  try {
-    const snap = await getDoc(doc(db, 'admins', user.uid));
-    return snap.exists();
-  } catch {
-    return false;
-  }
+  if (!isBootstrappedAdminEmail(user.email, user.emailVerified)) return false;
+  return (await user.getIdTokenResult()).signInProvider === 'google.com';
 }
 
 export async function checkExactEmailAllowlist(
@@ -865,7 +858,7 @@ export async function syncStudentApproval(
 ): Promise<StudentApprovalRecord | null> {
   const email = normalizeEmail(user.email);
   const adminFlag = await checkIsAdminUser(user);
-  const eligibleGmail = isEligiblePersonalGmail(email, user.emailVerified);
+  const eligibleGmail = isVerifiedStudentEmail(email, user.emailVerified);
 
   if (!adminFlag && !eligibleGmail) {
     return null;
@@ -1140,9 +1133,9 @@ export async function submitAccessRequest(params: {
   admissionRef: string;
   reason: string;
 }): Promise<AccessRequestRecord> {
-  if (!isEligiblePersonalGmail(params.user.email, params.user.emailVerified)) {
+  if (!isVerifiedStudentEmail(params.user.email, params.user.emailVerified)) {
     throw new Error(
-      'Only verified personal @gmail.com accounts can request student access.',
+      'Only verified TCET @tcetmumbai.in accounts can request student access.',
     );
   }
 
@@ -1359,7 +1352,7 @@ export async function reviewAccessRequestAdmin(params: {
       uid: params.targetUserId,
       email:
         clampString(String(reqData.email ?? ''), FIELD_LIMITS.emailMax) ||
-        'unknown@gmail.com',
+        'unknown@tcetmumbai.in',
       role: 'student' as StudentRole,
       status: params.decision,
       approvalSource: 'admin_review' as ApprovalSource,
@@ -1428,8 +1421,8 @@ export async function addAllowlistEmailAdmin(
   adminEmail: string,
 ): Promise<void> {
   const email = normalizeEmail(rawEmail);
-  if (!isEligiblePersonalGmail(email, true)) {
-    throw new Error('Allowlist entries must be valid @gmail.com addresses.');
+  if (!isVerifiedStudentEmail(email, true)) {
+    throw new Error('Allowlist entries must be valid @tcetmumbai.in addresses.');
   }
 
   if (SITE_CONFIG.firebase.useCloudFunctions) {

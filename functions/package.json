@@ -1,8 +1,8 @@
 {
-  "name": "tcet-desk-functions",
+  "name": "illegal-tcetians-functions",
   "private": true,
   "version": "1.0.0",
-  "description": "Trusted Firebase Cloud Functions backend for TCET Desk student enrollment, RBAC, and private profiles.",
+  "description": "Trusted Firebase Cloud Functions backend for ILLEGAL TCETIANS student enrollment, RBAC, and private profiles.",
   "main": "lib/index.js",
   "engines": {
     "node": "22"

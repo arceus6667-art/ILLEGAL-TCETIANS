@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Explicit-target Firebase Admin Bootstrap Script for TCET Desk.
+ * Explicit-target Firebase Admin Bootstrap Script for ILLEGAL TCETIANS.
  *
  * Refuses to run unless --project <firebase-project-id> and --email <admin-gmail>
  * are explicitly supplied on the command line.
@@ -63,7 +63,7 @@ async function main() {
     process.exit(1);
   }
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email !== 'admin@skillsetgoedutech.is') {
     console.error('Error: A valid --email <ADMIN_EMAIL> is required.');
     printUsage();
     process.exit(1);

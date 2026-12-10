@@ -227,7 +227,8 @@ async function executeOrderTransitionTransaction(params) {
     const nowMs = params.nowMs ?? Date.now();
     const orderRef = db.doc(`orders/${orderId}`);
     return await db.runTransaction(async (tx) => {
-        const orderSnap = await tx.get(orderRef);
+        const jobRef = db.doc(`partnerJobs/${orderId}`);
+        const [orderSnap, jobSnap] = await Promise.all([tx.get(orderRef), tx.get(jobRef)]);
         if (!orderSnap.exists) {
             throw new https_1.HttpsError('not-found', 'Order not found.');
         }
@@ -346,6 +347,14 @@ async function executeOrderTransitionTransaction(params) {
             updatedAtMs: nowMs,
             updatedAt: serverNow,
         });
+        if (jobSnap.exists) {
+            const jobStatus = jobSnap.data()?.status;
+            const nextJobStatus = resolvedTarget === 'collected' ? 'earned' :
+                resolvedTarget === 'rejected' || resolvedTarget === 'cancelled' ? 'cancelled' : jobStatus;
+            if (nextJobStatus !== jobStatus) {
+                tx.update(jobRef, { status: nextJobStatus, updatedAt: serverNow });
+            }
+        }
         let auditId = null;
         if (callerIsAdmin) {
             const built = (0, audit_1.buildAdminAuditDoc)({
@@ -374,7 +383,7 @@ async function executeOrderTransitionTransaction(params) {
     });
 }
 function createOrderFunctions(deps) {
-    const { db, requireVerifiedCaller, assertApprovedCaller, isAdminUid } = deps;
+    const { db, requireVerifiedCaller, assertApprovedCaller } = deps;
     const generateOfficialQuote = (0, https_1.onCall)({ region: REGION }, async (request) => {
         const caller = requireVerifiedCaller(request.auth);
         await assertApprovedCaller(caller.uid);
@@ -494,7 +503,7 @@ function createOrderFunctions(deps) {
     const transitionOrderStatus = (0, https_1.onCall)({ region: REGION }, async (request) => {
         const caller = requireVerifiedCaller(request.auth);
         await assertApprovedCaller(caller.uid);
-        const callerIsAdmin = await isAdminUid(caller.uid);
+        const callerIsAdmin = caller.isAdmin;
         const body = (request.data ?? {});
         const orderId = (0, validation_1.clampText)(body.orderId, 64);
         const targetStatus = (0, validation_1.clampText)(body.targetStatus, 24);

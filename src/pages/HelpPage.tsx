@@ -149,10 +149,10 @@ export function HelpPage() {
             </h2>
             <div className="space-y-3 text-sm text-[var(--app-ink-muted)] leading-relaxed">
               <p>
-                TCET Desk is an independent student-run pilot for First-Year
-                Engineering students. Sign in with your verified personal{' '}
+                ILLEGAL TCETIANS is an independent student-run pilot for First-Year
+                Engineering students. Sign in with your verified TCET{' '}
                 <span className="font-mono text-xs text-[var(--app-ink-strong)]">
-                  @gmail.com
+                  @tcetmumbai.in
                 </span>{' '}
                 account to prove account ownership.
               </p>
@@ -207,7 +207,7 @@ export function HelpPage() {
                   <strong className="text-[var(--app-ink-strong)]">
                     Closed-loop credits:
                   </strong>{' '}
-                  Account-bound for TCET Desk services only. Transfers,
+                  Account-bound for ILLEGAL TCETIANS services only. Transfers,
                   cash-out, and third-party spending are not supported.
                 </li>
                 <li>

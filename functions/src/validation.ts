@@ -30,12 +30,12 @@ export function normalizeEmail(email: string | null | undefined): string {
   return (email ?? '').trim().toLowerCase();
 }
 
-export function isEligiblePersonalGmail(
+export function isVerifiedStudentEmail(
   email: string | null | undefined,
   emailVerified: boolean | null | undefined,
 ): boolean {
   if (!emailVerified) return false;
-  return /^[a-z0-9._%+-]+@gmail\.com$/.test(normalizeEmail(email));
+  return /^[a-z0-9._%+-]+@tcetmumbai\.in$/.test(normalizeEmail(email));
 }
 
 export function isValidTheme(value: unknown): value is ThemePreference {

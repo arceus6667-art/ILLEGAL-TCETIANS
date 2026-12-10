@@ -37,15 +37,15 @@ export function normalizeEmail(email: string | null | undefined): string {
 }
 
 /**
- * Accepts only verified personal @gmail.com accounts for student enrollment.
+ * Accepts only verified TCET @tcetmumbai.in accounts for student enrollment.
  */
-export function isEligiblePersonalGmail(
+export function isVerifiedStudentEmail(
   email: string | null | undefined,
   emailVerified: boolean | null | undefined,
 ): boolean {
   if (!emailVerified) return false;
   const normalized = normalizeEmail(email);
-  return /^[a-z0-9._%+-]+@gmail\.com$/.test(normalized);
+  return /^[a-z0-9._%+-]+@tcetmumbai\.in$/.test(normalized);
 }
 
 export function isValidThemePreference(value: unknown): value is ThemePreference {

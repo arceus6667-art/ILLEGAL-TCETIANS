@@ -1,9 +1,7 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Ban,
   Clock,
-  Lock,
   LogOut,
   ShieldAlert,
   UserCheck,
@@ -12,21 +10,14 @@ import {
 import type { ReactNode } from 'react';
 import { SITE_CONFIG } from '../config/siteConfig';
 import { useAuth } from '../context/AuthContext';
-import { GoogleSignInButton } from './GoogleSignInButton';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const {
     user,
     approval,
     accessState,
-    signingIn,
-    redirectFallbackSuggested,
-    authError,
-    signInWithGoogle,
-    signInWithGoogleRedirect,
     logout,
   } = useAuth();
-  const location = useLocation();
 
   if (accessState === 'loading') {
     return (
@@ -41,83 +32,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
 
-  if (accessState === 'unauthenticated') {
-    return (
-      <div className="min-h-dvh bg-[var(--app-bg)] text-[var(--app-ink)] flex flex-col justify-between p-4 sm:p-6">
-        <div className="max-w-md w-full mx-auto pt-4">
-          <Link
-            to="/"
-            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-medium text-[var(--app-ink-muted)] hover:text-[var(--app-ink-strong)]"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Back to {SITE_CONFIG.brand.name}</span>
-          </Link>
-        </div>
-
-        <div className="max-w-md w-full mx-auto bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-6 space-y-5 my-8">
-          <div className="w-11 h-11 rounded-xl bg-[var(--app-surface-subtle)] text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-            <Lock className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="space-y-1.5">
-            <h1 className="text-xl font-bold text-[var(--app-ink-strong)]">
-              Sign in with Gmail
-            </h1>
-            <p className="text-sm text-[var(--app-ink-muted)] leading-relaxed">
-              Sign in with your verified personal{' '}
-              <span className="font-mono text-xs text-[var(--app-ink-strong)]">
-                @gmail.com
-              </span>{' '}
-              account to open{' '}
-              <span className="font-mono text-xs text-[var(--app-ink-strong)]">
-                {location.pathname}
-              </span>
-              .
-            </p>
-          </div>
-
-          {authError && (
-            <p
-              role="alert"
-              className="text-sm text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-xl px-3.5 py-2.5"
-            >
-              {authError}
-            </p>
-          )}
-
-          <div className="space-y-2.5">
-            <GoogleSignInButton
-              variant="dark"
-              fullWidth
-              loading={signingIn}
-              onClick={() => void signInWithGoogle()}
-            />
-            {redirectFallbackSuggested && (
-              <button
-                type="button"
-                onClick={() => void signInWithGoogleRedirect()}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[var(--app-border-strong)] bg-[var(--app-surface-subtle)] text-sm font-medium text-[var(--app-ink-strong)] cursor-pointer"
-              >
-                Continue via mobile redirect instead
-              </button>
-            )}
-          </div>
-
-          <p className="text-xs text-[var(--app-ink-soft)] text-center">
-            Need TCET first-year enrollment approval?{' '}
-            <Link
-              to="/request-access"
-              className="text-indigo-600 dark:text-indigo-400 font-medium underline"
-            >
-              Request access
-            </Link>
-          </p>
-        </div>
-
-        <footer className="text-center text-xs text-[var(--app-ink-soft)] pb-safe">
-          {SITE_CONFIG.brand.name} · {SITE_CONFIG.support.email}
-        </footer>
-      </div>
-    );
+  if (accessState === 'unauthenticated' || accessState === 'verify_email') {
+    return <Navigate to="/?intro=skip" replace />;
   }
 
   if (accessState === 'ineligible') {
@@ -139,9 +55,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
               <span className="font-mono text-xs text-[var(--app-ink-strong)]">
                 {user?.email || 'an unverified account'}
               </span>
-              . {SITE_CONFIG.brand.name} only accepts verified personal{' '}
+              . {SITE_CONFIG.brand.name} only accepts verified TCET{' '}
               <span className="font-mono text-xs text-[var(--app-ink-strong)]">
-                @gmail.com
+                @tcetmumbai.in
               </span>{' '}
               accounts for student enrollment.
             </p>
@@ -152,7 +68,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
             className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#081024] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#132245] transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span>Sign out and switch to Gmail</span>
+            <span>Sign out and switch accounts</span>
           </button>
         </div>
       </div>
@@ -244,8 +160,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
               {isRejected
                 ? 'Your previous access request was rejected. Review the note below or submit corrected branch, semester, and division details.'
                 : isPending
-                  ? `Your Gmail (${user?.email}) is verified. Our student desk is reviewing your TCET enrollment details (${approval?.branch || 'FE'} · ${approval?.semester || 'Sem 1'} · ${approval?.division || 'FE'}).`
-                  : `Your Gmail (${user?.email}) is verified, but it isn’t on the TCET first-year allowlist yet. Request access using your branch, semester, and division.`}
+                  ? `Your TCET email (${user?.email}) is verified. Our student desk is reviewing your TCET enrollment details (${approval?.branch || 'FE'} · ${approval?.semester || 'Sem 1'} · ${approval?.division || 'FE'}).`
+                  : `Your TCET email (${user?.email}) is verified, but it isn’t on the TCET first-year allowlist yet. Request access using your branch, semester, and division.`}
             </p>
             {approval?.reviewNote && (
               <p className="text-xs text-[var(--app-ink)] bg-[var(--app-surface-subtle)] border border-[var(--app-border)] rounded-xl p-3 mt-2">

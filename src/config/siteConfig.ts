@@ -19,7 +19,7 @@ function resolvePublicAssetPath(assetPath: string): string {
 
 const rawIntroPath =
   (viteEnv.VITE_INTRO_VIDEO_SRC as string | undefined)?.trim() ||
-  '/media/intro.mp4';
+  '/media/intro-voice.mp4';
 
 const cashfreeMode = (
   viteEnv.VITE_CASHFREE_MODE as string | undefined
@@ -35,16 +35,16 @@ const useCloudFunctions =
 
 export const SITE_CONFIG = {
   brand: {
-    name: 'TCET Desk',
-    shortName: 'TCET Desk',
-    tagline: 'Independent student-run services for TCET first-years',
+    name: 'ILLEGAL TCETIANS',
+    shortName: 'ILLEGAL TCETIANS',
+    tagline: 'Independent DED SHANA service for TCET students',
     disclaimer:
       'Independent student-run initiative for TCET first-year students. Not affiliated with or endorsed by TCET administration.',
   },
   domain: {
-    eventualDomain: 'tcetdesk.in',
-    displayUrl: 'https://tcetdesk.in',
-    allowedStudentEmailDomain: 'gmail.com',
+    eventualDomain: 'illegal-tcetians.vercel.app',
+    displayUrl: 'https://illegal-tcetians.vercel.app',
+    allowedStudentEmailDomain: 'tcetmumbai.in',
   },
   auth: {
     redirectPendingSessionKey: 'tcet_desk_auth_redirect_pending_v1',
@@ -53,21 +53,21 @@ export const SITE_CONFIG = {
       hosting: [
         '<YOUR_PROJECT_ID>.web.app',
         '<YOUR_PROJECT_ID>.firebaseapp.com',
-        'tcetdesk.in',
+        'illegal-tcetians.vercel.app',
       ],
     },
   },
   support: {
-    email: 'support@tcetdesk.in',
-    whatsappLabel: '+91 98200 00104 (Student Helpdesk)',
-    pickupLocation: 'Outside Gate 2 · First-Year Corridor Desk',
+    email: 'admin@skillsetgoedutech.is',
+    whatsappLabel: 'Helpdesk contact is shared after confirmation',
+    pickupLocation: 'Pickup location is shared after confirmation',
     deskHours: 'Mon–Sat, 8:30 AM – 5:30 PM',
   },
   admin: {
-    bootstrapEmail: 'goskillset@gmail.com',
+    bootstrapEmail: 'admin@skillsetgoedutech.is',
   },
   media: {
-    introAssetRelativePath: 'public/media/intro.mp4',
+    introAssetRelativePath: 'public/media/intro-voice.mp4',
     introVideoSrc: resolvePublicAssetPath(rawIntroPath),
     introPosterSrc: resolvePublicAssetPath('/media/intro-poster.jpg'),
     introStartTimeoutMs: 2000,
@@ -78,7 +78,7 @@ export const SITE_CONFIG = {
     name: 'Smash Coins',
     inrPerCoin: 1,
     closedLoopPolicy:
-      'Account-bound credits usable only on TCET Desk services. No transfers, cash-out, or third-party spending.',
+      'Account-bound credits usable only on ILLEGAL TCETIANS services. No transfers, cash-out, or third-party spending.',
   },
   firebase: {
     useEmulators,
@@ -100,10 +100,10 @@ export const SITE_CONFIG = {
   integrationChecklist: [
     {
       id: 'firebase-auth',
-      name: 'Firebase Google Sign-In (@gmail.com + Redirect)',
+      name: 'Firebase Google Sign-In (@tcetmumbai.in + Redirect)',
       status: 'connected',
       summary:
-        'Popup + mobile redirect return enabled. Verifies personal @gmail.com ownership before checking TCET enrollment approval.',
+        'Popup + mobile redirect return enabled. Verifies personal @tcetmumbai.in ownership before checking TCET enrollment approval.',
       nextStep:
         'Add tcetdesk.in and your Firebase Hosting domains to Authentication -> Settings -> Authorized domains.',
     },

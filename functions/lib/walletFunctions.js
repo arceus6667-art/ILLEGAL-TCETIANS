@@ -40,7 +40,7 @@ function validateIndianPhone(raw) {
     return normalized;
 }
 function createWalletFunctions(deps) {
-    const { db, requireVerifiedCaller, assertApprovedCaller, isAdminUid } = deps;
+    const { db, requireVerifiedCaller, assertApprovedCaller } = deps;
     /**
      * Authenticated callable to create a Smash Coins top-up intent & Cashfree order session.
      * - Starts in sandbox; production requires server-side live-payment switch to be enabled.
@@ -196,7 +196,7 @@ function createWalletFunctions(deps) {
             throw new https_1.HttpsError('not-found', 'Top-up intent not found.');
         }
         const intent = intentSnap.data();
-        const callerIsAdmin = await isAdminUid(caller.uid);
+        const callerIsAdmin = caller.isAdmin;
         if (intent.uid !== caller.uid && !callerIsAdmin) {
             throw new https_1.HttpsError('permission-denied', 'Access denied.');
         }

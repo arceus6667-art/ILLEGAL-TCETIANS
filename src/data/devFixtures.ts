@@ -13,7 +13,7 @@ export function getDevFixtureAccessRequests(userId: string): AccessRequestRecord
       requestId: 'DEV-REQ-01',
       userId,
       fullName: 'Aarav Kulkarni (Fixture)',
-      email: 'aarav.fe.demo@gmail.com',
+      email: 'aarav.fe.demo@tcetmumbai.in',
       branch: 'Information Technology',
       semester: 'Sem 1',
       division: 'FE-C',

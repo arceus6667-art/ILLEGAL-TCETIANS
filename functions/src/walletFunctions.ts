@@ -25,9 +25,8 @@ export interface WalletFunctionsDeps {
   db: Firestore;
   requireVerifiedCaller: (
     auth: { uid: string; token: Record<string, unknown> } | undefined,
-  ) => { uid: string; email: string; emailVerified: boolean };
+  ) => { uid: string; email: string; emailVerified: boolean; isAdmin: boolean };
   assertApprovedCaller: (uid: string) => Promise<void>;
-  isAdminUid: (uid: string) => Promise<boolean>;
 }
 
 function getCashfreeSecrets(env: PaymentEnvironment): {
@@ -65,7 +64,7 @@ function validateIndianPhone(raw: unknown): string {
 }
 
 export function createWalletFunctions(deps: WalletFunctionsDeps) {
-  const { db, requireVerifiedCaller, assertApprovedCaller, isAdminUid } = deps;
+  const { db, requireVerifiedCaller, assertApprovedCaller } = deps;
 
   /**
    * Authenticated callable to create a Smash Coins top-up intent & Cashfree order session.
@@ -275,7 +274,7 @@ export function createWalletFunctions(deps: WalletFunctionsDeps) {
       }
 
       const intent = intentSnap.data()!;
-      const callerIsAdmin = await isAdminUid(caller.uid);
+      const callerIsAdmin = caller.isAdmin;
       if (intent.uid !== caller.uid && !callerIsAdmin) {
         throw new HttpsError('permission-denied', 'Access denied.');
       }

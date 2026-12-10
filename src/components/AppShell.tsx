@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Coins,
   HelpCircle,
+  Handshake,
   LayoutGrid,
   Package,
   Settings,
@@ -12,6 +13,7 @@ import {
 import type { ReactNode } from 'react';
 import { SITE_CONFIG } from '../config/siteConfig';
 import { useAuth } from '../context/AuthContext';
+import { usePartner } from '../lib/partners';
 
 interface AppShellProps {
   title: string;
@@ -47,6 +49,10 @@ export function AppShell({
   const { user, profile, privateProfile, isAdmin, devFixturesEnabled } =
     useAuth();
   const location = useLocation();
+  const { partner } = usePartner(user?.uid);
+  const partnerNav = { to: '/partner', label: partner ? 'Partner' : 'Join as a Partner', icon: Handshake };
+  const desktopNav = [...DESKTOP_NAV, partnerNav];
+  const mobileNav = [...MOBILE_BOTTOM_NAV, partnerNav];
 
   const studentLabel =
     privateProfile?.displayName ||
@@ -78,7 +84,7 @@ export function AppShell({
           aria-label="Primary navigation"
           className="flex-1 px-3 py-4 space-y-1 overflow-y-auto"
         >
-          {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
+          {desktopNav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -95,7 +101,7 @@ export function AppShell({
             </NavLink>
           ))}
 
-          {(isAdmin || SITE_CONFIG.dev.isDevelopmentBuild) && (
+          {isAdmin && (
             <NavLink
               to="/admin"
               className={({ isActive }) =>
@@ -150,41 +156,18 @@ export function AppShell({
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile non-fixed top header */}
-        <header className="md:hidden bg-[var(--app-chrome-bg)] text-white pt-safe border-b border-[var(--app-chrome-border)]">
-          <div className="px-4 h-13 flex items-center justify-between gap-3">
-            <Link
-              to="/dashboard"
-              className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 min-h-[44px] inline-flex items-center"
-            >
-              {SITE_CONFIG.brand.name}
+        <header className="portal-mobile-header md:hidden">
+          <Link to="/services" className="flex min-h-11 items-center gap-2 font-display text-xs font-bold">
+            <span className="brand-mark" aria-hidden="true"><img src="/brand/mascot.webp" alt="" /></span>
+            {SITE_CONFIG.brand.name}
+          </Link>
+          <div className="flex items-center gap-2">
+            {isAdmin && location.pathname !== '/admin' && (
+              <Link to="/admin" className="grid min-h-11 place-items-center" aria-label="Admin dashboard"><ShieldCheck size={18} /></Link>
+            )}
+            <Link to="/wallet" className="flex min-h-11 items-center gap-1.5 text-xs" aria-label={`Wallet, ${coinCount} coins`}>
+              <Coins size={16} aria-hidden="true" /> {coinCount} coins
             </Link>
-            <div className="flex items-center gap-2 min-w-0">
-              {location.pathname !== '/dashboard' && (
-                <Link
-                  to="/dashboard"
-                  className="min-h-[44px] px-2.5 inline-flex items-center text-xs font-medium text-indigo-200 hover:text-white whitespace-nowrap"
-                >
-                  Home
-                </Link>
-              )}
-              <Link
-                to="/help"
-                aria-label="Help guide"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-indigo-200 hover:text-white"
-              >
-                <HelpCircle className="w-4 h-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/wallet"
-                className="min-h-[44px] px-2.5 inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-white/90 hover:text-white whitespace-nowrap"
-              >
-                <Coins
-                  className="w-3.5 h-3.5 text-indigo-300"
-                  aria-hidden="true"
-                />
-                <span>{coinCount}</span>
-              </Link>
-            </div>
           </div>
         </header>
 
@@ -234,15 +217,15 @@ export function AppShell({
           style={{ backgroundColor: 'var(--app-nav-bg)' }}
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t border-[var(--app-border)] pb-safe"
         >
-          <div className="grid grid-cols-4 h-[60px] max-w-lg mx-auto">
-            {MOBILE_BOTTOM_NAV.map(({ to, label, icon: Icon }) => (
+          <div className="grid grid-cols-5 min-h-[60px] max-w-lg mx-auto">
+            {mobileNav.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  `min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-0.5 text-center leading-tight text-[10px] font-medium transition-colors ${
                     isActive
-                      ? 'text-indigo-600 dark:text-indigo-400'
+                      ? 'text-[var(--app-accent)]'
                       : 'text-[var(--app-ink-soft)] hover:text-[var(--app-ink-strong)]'
                   }`
                 }

@@ -231,7 +231,7 @@ export const SEED_CATALOG_SUBJECTS: CatalogSubject[] = [
 export const SEED_CATALOG_SERVICES: CatalogService[] = [
   {
     serviceId: 'journal-support',
-    title: 'Journal Support',
+    title: 'Journal Completion',
     category: 'journal',
     academicYear: '2026-27',
     departmentId: 'esh',
@@ -311,7 +311,7 @@ export const SEED_CATALOG_SERVICES: CatalogService[] = [
   },
   {
     serviceId: 'maths-tutorial-pack',
-    title: 'Maths Tutorial Pack',
+    title: 'Mathematics Tutorials Completion',
     category: 'tutorial',
     academicYear: '2026-27',
     departmentId: 'esh',
@@ -331,7 +331,7 @@ export const SEED_CATALOG_SERVICES: CatalogService[] = [
         variantId: 'maths-digital',
         label: 'Tutorial Pack (Digital · Printing separate)',
         priceCoins: 200,
-        summary: 'Digital PDF tutorial guide; add printing separately if needed.',
+        summary: 'Completed Maths tutorial set. Printing is priced separately.',
         reviewRounds: 1,
         printingPricedSeparately: true,
         deliverables: [
@@ -353,7 +353,7 @@ export const SEED_CATALOG_SERVICES: CatalogService[] = [
   },
   {
     serviceId: 'egd-drawing-review',
-    title: 'EGD Practice Drawing & Review Package',
+    title: 'EGD Drawing Completion',
     category: 'drawing',
     academicYear: '2026-27',
     departmentId: 'esh',
@@ -382,7 +382,7 @@ export const SEED_CATALOG_SERVICES: CatalogService[] = [
         variantId: 'egd-full-package',
         label: 'Full Practice & 2-Round Review',
         priceCoins: 700,
-        summary: 'All 5 core FE EGD topics + 2 structured review passes.',
+        summary: 'Drawing completion across the five included EGD topics.',
         reviewRounds: 2,
         deliverables: [
           '5 core EGD topic practice breakdowns',
@@ -453,7 +453,7 @@ export const SEED_CATALOG_SERVICES: CatalogService[] = [
   },
   {
     serviceId: 'engineering-mechanics',
-    title: 'Engineering Mechanics Support',
+    title: 'Engineering Mechanics Completion',
     category: 'support',
     academicYear: '2026-27',
     departmentId: 'esh',

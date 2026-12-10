@@ -295,7 +295,7 @@ export function SmashCoinsPage() {
   return (
     <AppShell
       title="Smash Coins Wallet"
-      subtitle="₹1 = 1 whole Smash Coin · Account-bound credits for TCET Desk services only."
+      subtitle="₹1 = 1 whole Smash Coin · Account-bound credits for ILLEGAL TCETIANS services only."
       action={
         <button
           type="button"
@@ -336,7 +336,7 @@ export function SmashCoinsPage() {
             </div>
             <Link
               to="/checkout?resume=1"
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Return to saved quote</span>
@@ -395,7 +395,7 @@ export function SmashCoinsPage() {
             <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
             <span>
               Closed-loop student credits: Smash Coins are account-bound and can
-              only be spent on TCET Desk services. Transfers, cash-out, and
+              only be spent on ILLEGAL TCETIANS services. Transfers, cash-out, and
               third-party spending are not supported.
             </span>
           </div>
@@ -606,7 +606,7 @@ export function SmashCoinsPage() {
               Boolean(amountValidationError) ||
               !isPhoneValid
             }
-            className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
           >
             {uiState === 'creating' ? (
               <>

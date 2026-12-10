@@ -23,9 +23,8 @@ export interface OrderFunctionsDeps {
   db: Firestore;
   requireVerifiedCaller: (
     auth: { uid: string; token: Record<string, unknown> } | undefined,
-  ) => { uid: string; email: string; emailVerified: boolean };
+  ) => { uid: string; email: string; emailVerified: boolean; isAdmin: boolean };
   assertApprovedCaller: (uid: string) => Promise<void>;
-  isAdminUid: (uid: string) => Promise<boolean>;
 }
 
 function safeId(prefix: string): string {
@@ -328,7 +327,8 @@ export async function executeOrderTransitionTransaction(params: {
   const orderRef = db.doc(`orders/${orderId}`);
 
   return await db.runTransaction(async (tx) => {
-    const orderSnap = await tx.get(orderRef);
+    const jobRef = db.doc(`partnerJobs/${orderId}`);
+    const [orderSnap, jobSnap] = await Promise.all([tx.get(orderRef), tx.get(jobRef)]);
     if (!orderSnap.exists) {
       throw new HttpsError('not-found', 'Order not found.');
     }
@@ -490,6 +490,15 @@ export async function executeOrderTransitionTransaction(params: {
       updatedAt: serverNow,
     });
 
+    if (jobSnap.exists) {
+      const jobStatus = jobSnap.data()?.status;
+      const nextJobStatus = resolvedTarget === 'collected' ? 'earned' :
+        resolvedTarget === 'rejected' || resolvedTarget === 'cancelled' ? 'cancelled' : jobStatus;
+      if (nextJobStatus !== jobStatus) {
+        tx.update(jobRef, { status: nextJobStatus, updatedAt: serverNow });
+      }
+    }
+
     let auditId: string | null = null;
     if (callerIsAdmin) {
       const built = buildAdminAuditDoc({
@@ -522,7 +531,7 @@ export async function executeOrderTransitionTransaction(params: {
 }
 
 export function createOrderFunctions(deps: OrderFunctionsDeps) {
-  const { db, requireVerifiedCaller, assertApprovedCaller, isAdminUid } = deps;
+  const { db, requireVerifiedCaller, assertApprovedCaller } = deps;
 
   const generateOfficialQuote = onCall({ region: REGION }, async (request) => {
     const caller = requireVerifiedCaller(
@@ -674,7 +683,7 @@ export function createOrderFunctions(deps: OrderFunctionsDeps) {
     );
     await assertApprovedCaller(caller.uid);
 
-    const callerIsAdmin = await isAdminUid(caller.uid);
+    const callerIsAdmin = caller.isAdmin;
     const body = (request.data ?? {}) as Record<string, unknown>;
     const orderId = clampText(body.orderId, 64);
     const targetStatus = clampText(body.targetStatus, 24) as OrderStatus;

@@ -49,6 +49,7 @@ import type {
   StudentApprovalRecord,
   TopupIntentRecord,
 } from '../types/models';
+import { AdminPartnerOperations } from '../components/AdminPartnerOperations';
 import { AppShell } from '../components/AppShell';
 import {
   AccessStatusLabel,
@@ -504,7 +505,9 @@ export function AdminPage() {
         </div>
 
         {/* ==================== 8-STATE ORDERS QUEUE ==================== */}
-        {tab === 'orders' && (
+        {tab === 'orders' && <AdminPartnerOperations orders={orders} />}
+
+      {tab === 'orders' && (
           <div className="space-y-3">
             {loading ? (
               <div className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-5 text-sm text-[var(--app-ink-soft)]">
@@ -1342,7 +1345,7 @@ export function AdminPage() {
               className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 sm:p-5 space-y-3"
             >
               <h2 className="text-sm font-bold text-[var(--app-ink-strong)]">
-                Add verified @gmail.com to enrollment allowlist
+                Add verified @tcetmumbai.in to enrollment allowlist
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
@@ -1350,7 +1353,7 @@ export function AdminPage() {
                   required
                   value={newAllowEmail}
                   onChange={(e) => setNewAllowEmail(e.target.value)}
-                  placeholder="student.name@gmail.com"
+                  placeholder="student.name@tcetmumbai.in"
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--app-border-strong)] bg-[var(--app-input-bg)] text-sm font-mono text-[var(--app-ink-strong)]"
                 />
                 <input
