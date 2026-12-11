@@ -1,5 +1,8 @@
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+const root = createRoot(document.getElementById('root')!);
+const loadPortal = import.meta.env.VITE_PORTAL_BACKEND === 'supabase'
+  ? import('./pages/SupabasePortal')
+  : import('./App');
+void loadPortal.then(({ default: Portal }) => root.render(<Portal />));
