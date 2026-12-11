@@ -1,5 +1,6 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SupabaseWallet } from '../components/SupabaseWallet';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { IntroPreloader, shouldBypassIntro } from '../components/IntroPreloader';
 import { isVerifiedStudentEmail, validateAllSocialLinks } from '../lib/validation';
@@ -24,7 +25,7 @@ export default function SupabasePortal() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Services');
+  const [tab, setTab] = useState<(typeof tabs)[number]>(() => location.pathname === '/wallet' ? 'Wallet' : 'Services');
   const [profile, setProfile] = useState<Profile>(blankProfile);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -195,7 +196,7 @@ export default function SupabasePortal() {
           setCheckout({service,key:crypto.randomUUID()});setSubject('');
         }}><span className="grow">{service.title}</span><span>{service.price_coins === null ? 'Quote' : service.price_coins + ' coins'}</span></button>)}</div>)}
         {tab==='Orders' && <section className="portal-card">{orders.length ? orders.map((order) => <p className="portal-line" key={order.id}>{services.find((service) => service.id === order.service_id)?.title ?? order.service_id} · {order.status} · {order.total_coins} coins</p>) : <p>No orders yet.</p>}</section>}
-        {tab==='Wallet' && <section className="portal-card"><p className="text-xl font-bold">{balance} Smash Coins</p><p>₹1 = 1 Smash Coin. Cashfree top-ups are awaiting migration.</p></section>}
+        {tab==='Wallet' && <SupabaseWallet client={client} balance={balance} refresh={refresh} />}
         {tab==='Partner' && <section className="portal-card space-y-3">{partnerId ? <><p>Partner ID <strong>{partnerId}</strong></p><p>60% of each completed job’s service price</p><p>WhatsApp invite is awaiting setup.</p><button className="portal-link" onClick={() => setTab('Services')}>Switch to Student</button></> :
           <button className="primary-action" disabled={busy} onClick={() => void action(async () => {
             const {error} = await client.from('tcet_partners').insert({user_id:userId});

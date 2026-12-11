@@ -1,0 +1,5 @@
+project_id = "mxxxuwgqphzusyyvpxia"
+
+[functions.cashfree-wallet]
+# Cashfree webhooks do not send Supabase JWTs. Browser actions validate the user inside the handler.
+verify_jwt = false
