@@ -50,7 +50,10 @@ async function validSignature(request: Request, raw: Uint8Array, secret: string)
 }
 
 Deno.serve(async (req) => {
-  const origin = Deno.env.get("PORTAL_ORIGIN") || "https://illegal-tcetians.vercel.app";
+  const primaryOrigin = Deno.env.get("PORTAL_ORIGIN") || "https://illegal-tcetians.vercel.app";
+  const callerOrigin = req.headers.get("origin");
+  const secondaryOrigin = Deno.env.get("PORTAL_SECONDARY_ORIGIN");
+  const origin = callerOrigin && callerOrigin === secondaryOrigin ? callerOrigin : primaryOrigin;
   const headers = {
     "access-control-allow-origin": origin,
     "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
