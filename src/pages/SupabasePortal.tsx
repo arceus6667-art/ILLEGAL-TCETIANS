@@ -11,7 +11,8 @@ const db = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) :
 type Profile = { display_name: string; theme: string; linkedin: string; instagram: string; facebook: string; reddit: string };
 type Service = { id: string; title: string; price_coins: number | null };
 type Order = { id: string; service_id: string; status: string; total_coins: number; partner_id: string | null; partner_share_paise: number };
-type Enrollment = { user_id: string; branch: string; semester: string; division: string; status: string };
+type Enrollment = { user_id: string; branch: string; academic_year: number | null; status: string };
+type Department = { code: string; name: string; category: string };
 const blankProfile: Profile = { display_name: '', theme: 'system', linkedin: '', instagram: '', facebook: '', reddit: '' };
 const tabs = ['Services','Orders','Wallet','Profile','Partner'] as const;
 
@@ -30,6 +31,7 @@ export default function SupabasePortal() {
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [partnerId, setPartnerId] = useState('');
   const [balance, setBalance] = useState(0);
   const [checkout, setCheckout] = useState<{ service: Service; key: string } | null>(null);
@@ -52,9 +54,13 @@ export default function SupabasePortal() {
     if (role.error) throw role.error;
     setAccess(role.data);
     if (role.data === 'admin') {
-      const result = await db.from('tcet_enrollment').select('user_id,branch,semester,division,status').order('created_at', { ascending: false });
+      const result = await db.from('tcet_enrollment').select('user_id,branch,academic_year,status').order('created_at', { ascending: false });
       if (result.error) throw result.error;
       setEnrollments(result.data);
+    } else if (role.data === 'student') {
+      const result = await db.from('tcet_departments').select('code,name,category').order('sort_order');
+      if (result.error) throw result.error;
+      setDepartments(result.data);
     } else if (role.data === 'approved') {
       const [catalog, self, partner, wallet, purchases] = await Promise.all([
         db.from('tcet_services').select('id,title,price_coins').order('sort_order'),
@@ -152,22 +158,35 @@ export default function SupabasePortal() {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         void action(async () => {
-          const {error} = await client.from('tcet_enrollment').insert({branch:form.get('branch'),semester:form.get('semester'),division:form.get('division')});
+          const {error} = await client.rpc('tcet_complete_onboarding', {
+            p_year: Number(form.get('year')),
+            p_department: form.get('department'),
+          });
           if (error) throw error;
           await refresh();
         });
-      }}><h2 className="font-bold">Request student access</h2>
-        <label>Branch<input className="catalog-input" name="branch" required minLength={2} maxLength={50}/></label>
-        <label>Semester<select className="catalog-input" name="semester"><option>Sem 1</option><option>Sem 2</option></select></label>
-        <label>Division<input className="catalog-input" name="division" required maxLength={20}/></label>
-        <button className="primary-action" disabled={busy}>Submit request</button>
+      }}>
+        <h2 className="font-bold">Complete your student profile</h2>
+        <label className="block">Year<select className="catalog-input" name="year" required defaultValue="">
+          <option value="" disabled>Select your year</option>
+          {[1, 2, 3, 4].map((year) => <option key={year} value={year}>Year {year}</option>)}
+        </select></label>
+        <label className="block">Department or programme<select className="catalog-input" name="department" required defaultValue="">
+          <option value="" disabled>Select your department</option>
+          {[...new Set(departments.map((department) => department.category))].map((category) => (
+            <optgroup key={category} label={category}>
+              {departments.filter((department) => department.category === category).map((department) =>
+                <option key={department.code} value={department.code}>{department.name}</option>)}
+            </optgroup>
+          ))}
+        </select></label>
+        <button className="primary-action" disabled={busy || !departments.length}>Continue to services</button>
       </form>}
-      {['pending','rejected','suspended'].includes(access) &&
-        <section className="portal-card flex items-center justify-between gap-4"><p>Enrollment status: {access}</p><button className="portal-link" onClick={() => void action(refresh)}>Refresh</button></section>}
+      {access === 'suspended' && <p className="portal-card">Your student access is suspended.</p>}
       {access === 'admin' && <section className="portal-card space-y-3"><h2 className="font-bold">Admin · Enrollment</h2>
         {enrollments.length === 0 && <p>No enrollment requests.</p>}
         {enrollments.map((item) => <div className="portal-line flex-wrap" key={item.user_id}>
-          <p className="grow">{item.branch} · {item.semester} · {item.division}</p>
+          <p className="grow">{item.branch}{item.academic_year ? ` · Year ${item.academic_year}` : ''}</p>
           <select className="rounded border p-2" aria-label="Enrollment status" value={item.status} disabled={busy} onChange={(event) => {
             const status = event.target.value;
             void action(async () => {
